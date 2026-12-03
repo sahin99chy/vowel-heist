@@ -122,23 +122,24 @@ p { line-height: 1.5; }
 .btn.ghost:hover, .btn.ghost:focus-visible { border-color: var(--amber); background: transparent; }
 
 /* --- How to play --- */
-.howto-lede { font-size: 21px; margin: 0 0 22px; }
+.howto h1 { font-size: 40px; }
+.howto-lede { font-size: 20px; margin: 0 0 14px; }
 
 .howto-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 .howto-grid section {
-  padding: 18px;
+  padding: 10px 14px;
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 12px;
 }
 
-.howto-grid p { margin: 0; font-size: 16px; }
+.howto-grid p { margin: 0; font-size: 15px; }
 .howto-grid strong { color: var(--amber); }
 
 /* --- Play --- */
@@ -310,6 +311,62 @@ p { line-height: 1.5; }
 
 .summary-foot { display: flex; gap: 12px; flex-wrap: wrap; }
 
+/* --- Effects layer: streak slams and the solve flash. --- */
+#fx {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 36px;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.slam {
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  text-shadow: 0 4px 0 #7a4d00, 0 8px 24px rgba(0, 0, 0, 0.6);
+  animation: slamIn 1.3s ease-out forwards;
+}
+
+@keyframes slamIn {
+  0% { transform: scale(1.6); opacity: 1; }
+  20% { transform: scale(1); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.04); opacity: 0; }
+}
+
+.solve-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(242, 201, 76, 0.18), rgba(242, 201, 76, 0) 70%);
+  animation: flashOut 0.7s ease-out forwards;
+}
+
+@keyframes flashOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Word Chain: the chain badge in the HUD, and the NEW tag on the menu card. */
+.chain-badge { border-color: var(--amber); color: var(--amber); font-weight: 800; }
+.card.wide { grid-column: 1 / -1; }
+.card-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #241a05;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.card-best { font-size: 14px; color: var(--gold); font-weight: 700; }
+
 /* --- Narrow screens: one column of cards, smaller tiles, stacked actions. --- */
 @media (max-width: 640px) {
   body { padding: 16px 12px 32px; }
@@ -324,4 +381,5 @@ p { line-height: 1.5; }
   .stats { grid-template-columns: 1fr; }
   .final-score strong { font-size: 44px; }
   .hud-item.timer { margin-left: 0; }
+  .slam { font-size: 40px; }
 }
