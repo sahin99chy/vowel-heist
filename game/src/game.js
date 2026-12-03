@@ -16,6 +16,8 @@ export const LIGHTNING_MAX_WRONG = 2;
 export const LIGHTNING_MAX_HINTS = 1;
 export const LIGHTNING_STREAK_CAP = 50;
 export const DAILY_WORDS = 5;
+export const CHAIN_ROUNDS = 10;
+export const CHAIN_BONUS_PER_LINK = 10;
 
 export function isVowel(letter) {
   return VOWELS.has(letter);
@@ -64,6 +66,11 @@ export function streakBonus(streakBefore) {
   return 10 * streakBefore;
 }
 
+/** Chain bonus: +10 per link already in the chain before this word. */
+export function chainBonus(chainBefore) {
+  return CHAIN_BONUS_PER_LINK * chainBefore;
+}
+
 /** The rank a final score earns, from Vowel Victim up to Dictionary Legend. */
 export function rankFor(score) {
   if (score >= 1500) return 'Dictionary Legend';
@@ -95,13 +102,58 @@ export function pickDailyWords(dateKey) {
   return picked;
 }
 
-/** Lightning: the whole bank, shuffled once per game. */
-export function pickLightningPool(rand) {
+/** The whole bank as one pool, with each word's band attached. */
+export function allWords() {
   const pool = [];
   for (const entry of EASY) pool.push({ entry, band: 'easy' });
   for (const entry of MEDIUM) pool.push({ entry, band: 'medium' });
   for (const entry of HARD) pool.push({ entry, band: 'hard' });
-  return shuffle(pool, rand);
+  return pool;
+}
+
+/** Lightning: the whole bank, shuffled once per game. */
+export function pickLightningPool(rand) {
+  return shuffle(allWords(), rand);
+}
+
+/**
+ * Word Chain: 10 words, each one starting with the last letter of the word before it.
+ * The first word is any word in the bank; after that the pick is limited to words
+ * starting with the required letter, excluding words already used. If no word starts
+ * with the required letter, any unused word is picked instead and the chain carries on
+ * from its last letter. `chained` says the word was picked by the chain rule, and
+ * `required` names the letter it had to start with (null on a free pick).
+ */
+export function pickChainWords(rand) {
+  const pool = allWords();
+  const byFirst = new Map();
+  for (const item of pool) {
+    const first = item.entry.word[0];
+    if (!byFirst.has(first)) byFirst.set(first, []);
+    byFirst.get(first).push(item);
+  }
+  const used = new Set();
+  const picked = [];
+  let current = null;
+  for (let i = 0; i < CHAIN_ROUNDS; i += 1) {
+    let required = null;
+    let candidates;
+    if (current === null) {
+      candidates = pool;
+    } else {
+      required = current.entry.word[current.entry.word.length - 1];
+      candidates = (byFirst.get(required) ?? []).filter((item) => !used.has(item.entry.word));
+      if (candidates.length === 0) {
+        candidates = pool.filter((item) => !used.has(item.entry.word));
+        required = null;
+      }
+    }
+    const item = candidates[Math.floor(rand() * candidates.length)];
+    used.add(item.entry.word);
+    picked.push({ entry: item.entry, band: item.band, chained: required !== null, required });
+    current = item;
+  }
+  return picked;
 }
 
 /** Today's date as YYYY-MM-DD, in the player's own time zone. */
@@ -135,6 +187,9 @@ export function createRound(entry, band, maxWrong, maxHints, opts = {}) {
     // Fake Vowels mode: each vowel position shows a wrong vowel until it is revealed.
     swap: opts.swap === true,
     swapped: new Map(),
+    // Word Chain mode: the word was picked because it starts with `required`.
+    chained: opts.chained === true,
+    required: opts.required ?? null,
   };
   if (round.swap) {
     const rand = opts.rand ?? Math.random;
@@ -161,7 +216,8 @@ export function useHint(round) {
 
 /**
  * Try a guess. `scoring` holds the streak before this round, an optional cap on the streak
- * bonus (Lightning), and an optional speed bonus in points (Lightning's seconds left).
+ * bonus (Lightning), an optional speed bonus in points (Lightning's seconds left), and an
+ * optional chain bonus in points (Word Chain's links so far).
  */
 export function guessWord(round, raw, scoring) {
   const answer = raw.trim().toUpperCase();
@@ -173,7 +229,8 @@ export function guessWord(round, raw, scoring) {
       ? Math.min(streakBonus(scoring.streakBefore), scoring.streakBonusCap)
       : streakBonus(scoring.streakBefore);
     const timeBonus = scoring.timeBonus ?? 0;
-    const points = basePoints(round.word) + bonus + timeBonus
+    const chainBonusPoints = scoring.chainBonus ?? 0;
+    const points = basePoints(round.word) + bonus + timeBonus + chainBonusPoints
       - WRONG_GUESS_PENALTY * round.wrongGuesses - HINT_COST * round.hintsUsed;
     round.over = true;
     round.solved = true;
@@ -185,6 +242,7 @@ export function guessWord(round, raw, scoring) {
     const parts = [`Recovered! ${round.word} — ${round.entry.clue}.`, `+${points} points (base ${basePoints(round.word)}`];
     if (bonus > 0) parts[1] += ` + streak bonus ${bonus}`;
     if (timeBonus > 0) parts[1] += ` + speed bonus ${timeBonus}`;
+    if (chainBonusPoints > 0) parts[1] += ` + chain bonus ${chainBonusPoints}`;
     if (round.wrongGuesses > 0) parts[1] += ` - ${WRONG_GUESS_PENALTY * round.wrongGuesses} for wrong guesses`;
     if (round.hintsUsed > 0) parts[1] += ` - ${HINT_COST * round.hintsUsed} for hints`;
     parts[1] += ')';
