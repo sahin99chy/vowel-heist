@@ -8,6 +8,7 @@ import {
 } from './game.js';
 import { createRandom } from './random.js';
 import { announce, renderHowTo, renderMenu, renderPlay, renderSummary, updatePlay } from './render.js';
+import { isMuted, playSound, setMuted } from './sound.js';
 
 const BEST_KEY = 'vowel-heist.best';
 
@@ -27,6 +28,36 @@ function saveBest(value) {
   }
 }
 
+const STREAK_KEY = 'vowel-heist.daily';
+
+/** The Daily streak as stored: the last day played and how many days in a row. */
+function readStreak() {
+  try {
+    const raw = window.localStorage.getItem(STREAK_KEY);
+    if (!raw) return { last: '', streak: 0 };
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return { last: '', streak: 0 };
+    return { last: typeof parsed.last === 'string' ? parsed.last : '', streak: Number(parsed.streak) || 0 };
+  } catch {
+    return { last: '', streak: 0 };
+  }
+}
+
+function saveStreak(value) {
+  try {
+    window.localStorage.setItem(STREAK_KEY, JSON.stringify(value));
+  } catch {
+    // Storage can be off: the streak then lasts this visit only.
+  }
+}
+
+/** Yesterday's date as YYYY-MM-DD, in the player's own time zone. */
+function yesterdayKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return todayKey(d);
+}
+
 export function createController(app) {
   const game = {
     screen: 'menu',
@@ -39,6 +70,8 @@ export function createController(app) {
     streak: 0,
     best: readBest(),
     dailyKey: todayKey(),
+    dailyStreak: readStreak().streak,
+    rand: Math.random,
     feedback: '',
     summary: null,
     summaryTitle: '',
@@ -65,6 +98,7 @@ export function createController(app) {
       totalScore: 0, solved: 0, bestStreak: 0, roundsPlayed: 0,
       quitEarly: false, timedOut: false, vowelsRecovered: 0,
       solvedByBand: { easy: 0, medium: 0, hard: 0 },
+      words: [],
     };
   }
 
@@ -73,12 +107,15 @@ export function createController(app) {
     game.screen = 'menu';
     game.mode = null;
     game.summary = null;
+    game.dailyStreak = readStreak().streak;
+    playSound('click');
     renderMenu(app, game);
   }
 
   function showHowTo(from) {
     game.screen = 'howto';
     game.fromHowTo = from;
+    playSound('click');
     renderHowTo(app, from);
   }
 
@@ -86,16 +123,30 @@ export function createController(app) {
     const picked = game.words[game.roundIndex];
     const maxWrong = game.mode === 'lightning' ? LIGHTNING_MAX_WRONG : CLASSIC_MAX_WRONG;
     const maxHints = game.mode === 'lightning' ? LIGHTNING_MAX_HINTS : CLASSIC_MAX_HINTS;
-    game.round = createRound(picked.entry, picked.band, maxWrong, maxHints);
+    game.round = createRound(picked.entry, picked.band, maxWrong, maxHints, {
+      swap: game.mode === 'swap',
+      rand: game.rand,
+    });
     game.feedback = game.mode === 'lightning'
       ? 'Type the full word. The clock is running.'
-      : 'Type the full word, or use Hint, Skip or Quit.';
+      : game.mode === 'swap'
+        ? 'The vowels you see are fakes. Trust the clue, not the letters.'
+        : 'Type the full word, or use Hint, Skip or Quit.';
     renderPlay(app, game);
   }
 
   function startClassic(rand = Math.random) {
     game.mode = 'classic';
     game.modeLabel = 'Classic';
+    game.rand = rand;
+    game.words = pickClassicWords(rand);
+    beginGame();
+  }
+
+  function startSwap(rand = Math.random) {
+    game.mode = 'swap';
+    game.modeLabel = 'Fake Vowels';
+    game.rand = rand;
     game.words = pickClassicWords(rand);
     beginGame();
   }
@@ -103,6 +154,7 @@ export function createController(app) {
   function startLightning(rand = Math.random) {
     game.mode = 'lightning';
     game.modeLabel = 'Lightning';
+    game.rand = rand;
     game.clockSeconds = LIGHTNING_SECONDS;
     game.words = pickLightningPool(rand);
     beginGame();
@@ -114,12 +166,14 @@ export function createController(app) {
   function startDaily(dateKey = todayKey()) {
     game.mode = 'daily';
     game.modeLabel = 'Daily Puzzle';
+    game.rand = Math.random;
     game.dailyKey = dateKey;
     game.words = pickDailyWords(dateKey);
     beginGame();
   }
 
   function beginGame() {
+    playSound('click');
     game.screen = 'play';
     game.roundIndex = 0;
     game.score = 0;
@@ -143,6 +197,7 @@ export function createController(app) {
     const round = game.round;
     const s = game.summary;
     s.roundsPlayed += 1;
+    s.words.push({ word: round.word, solved: round.solved, band: round.band });
     if (round.solved) {
       s.solved += 1;
       s.solvedByBand[round.band] += 1;
@@ -178,6 +233,8 @@ export function createController(app) {
       updatePlay(app, game);
       return;
     }
+    if (result.outcome === 'solved') playSound('correct');
+    else if (result.outcome === 'wrong') playSound('wrong');
     game.feedback = result.message;
     updatePlay(app, game);
     if (game.round.over) {
@@ -189,6 +246,7 @@ export function createController(app) {
   function hint() {
     if (game.screen !== 'play' || !game.round || game.round.over) return;
     const result = useHint(game.round);
+    if (result.ok) playSound('hint');
     game.feedback = result.message;
     updatePlay(app, game);
   }
@@ -196,6 +254,7 @@ export function createController(app) {
   function skip() {
     if (game.screen !== 'play' || !game.round || game.round.over) return;
     const result = skipRound(game.round);
+    playSound('click');
     game.feedback = result.message;
     updatePlay(app, game);
     scheduleAdvance(1600);
@@ -224,6 +283,21 @@ export function createController(app) {
     // Quitting mid-round leaves the unfinished round uncounted.
     game.summary.totalScore = game.score;
     game.rank = rankFor(game.score);
+    // A finished Daily game counts towards the streak: played yesterday, the streak
+    // grows by one; played today already, it stands; otherwise it starts again at one.
+    if (game.mode === 'daily' && game.summary.roundsPlayed > 0) {
+      const stored = readStreak();
+      let streak = stored.streak;
+      if (stored.last === game.dailyKey) {
+        // Already played today: the streak stands.
+      } else if (stored.last === yesterdayKey()) {
+        streak = stored.streak + 1;
+      } else {
+        streak = 1;
+      }
+      game.dailyStreak = streak;
+      saveStreak({ last: game.dailyKey, streak });
+    }
     game.summaryTitle = game.summary.timedOut
       ? "Time's up!"
       : game.summary.quitEarly
@@ -231,6 +305,8 @@ export function createController(app) {
         : game.summary.solved === game.summary.roundsPlayed
           ? 'Every vowel recovered!'
           : 'Game over';
+    if (!game.summary.quitEarly && game.summary.solved === game.summary.roundsPlayed
+      && game.summary.roundsPlayed > 0) playSound('win');
     if (game.mode === 'classic' && game.score > game.best) {
       game.best = game.score;
       saveBest(game.best);
@@ -261,7 +337,10 @@ export function createController(app) {
   function setTimerText(seconds) {
     game.clockSeconds = seconds;
     const el = app.querySelector('#hud-timer');
-    if (el) el.textContent = `${seconds}s`;
+    if (el) {
+      el.textContent = `${seconds}s`;
+      el.classList.toggle('urgent', seconds <= 10);
+    }
   }
 
   // Move to the next round (or the summary) right now, without the short pause the live
@@ -282,7 +361,11 @@ export function createController(app) {
 
   function shareLine() {
     const s = game.summary;
-    return `Vowel Heist Daily ${game.dailyKey}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}`;
+    if (game.mode === 'daily') {
+      const streak = game.dailyStreak > 1 ? `, streak ${game.dailyStreak} days` : '';
+      return `Vowel Heist Daily ${game.dailyKey}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}${streak}`;
+    }
+    return `Vowel Heist ${game.modeLabel}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}`;
   }
 
   // The summary screen calls this on the game state.
@@ -312,6 +395,7 @@ export function createController(app) {
   // The handlers the controls hand the player's intent to.
   const handlers = {
     classic: () => startClassic(),
+    swap: () => startSwap(),
     lightning: () => startLightning(),
     daily: () => startDaily(),
     howto: () => showHowTo('menu'),
@@ -319,6 +403,7 @@ export function createController(app) {
     menu: () => showMenu(),
     again: () => {
       if (game.mode === 'classic') startClassic();
+      else if (game.mode === 'swap') startSwap();
       else if (game.mode === 'lightning') startLightning();
       else startDaily(game.dailyKey);
     },
@@ -326,6 +411,11 @@ export function createController(app) {
     skip: () => skip(),
     quit: () => quit(),
     copy: () => copyShare(),
+    mute: (target) => {
+      const nowMuted = setMuted(!isMuted());
+      if (target) target.textContent = nowMuted ? 'Sound off' : 'Sound on';
+      if (!nowMuted) playSound('click');
+    },
     submit: (value) => submitGuess(value),
   };
 
@@ -335,6 +425,7 @@ export function createController(app) {
     showMenu,
     showHowTo,
     startClassic,
+    startSwap,
     startLightning,
     startDaily,
     submitGuess,
