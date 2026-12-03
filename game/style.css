@@ -58,12 +58,17 @@ p { line-height: 1.5; }
 
 .tagline { margin: 0 0 28px; font-size: 21px; color: var(--ink); }
 
-.screen { animation: none; }
+.screen { animation: fadeIn 0.25s ease-out; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 
 /* --- Menu --- */
 .cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 14px;
   margin-bottom: 22px;
 }
@@ -90,6 +95,8 @@ p { line-height: 1.5; }
 
 .menu-foot { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .best { margin: 0; font-size: 15px; color: var(--muted); }
+.streak { margin: 0; font-size: 15px; color: var(--muted); }
+.streak strong { color: var(--amber); }
 
 /* --- Buttons --- */
 .btn {
@@ -160,6 +167,17 @@ p { line-height: 1.5; }
   color: var(--amber);
 }
 
+.hud-item.timer.urgent {
+  border-color: var(--red);
+  color: var(--red);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
 .round {
   padding: 22px;
   background: var(--panel);
@@ -187,6 +205,9 @@ p { line-height: 1.5; }
 }
 
 .tile.blank { border-style: dashed; color: var(--amber); }
+
+/* Fake Vowels mode: the shown vowel is a fake, in red, until it is revealed. */
+.tile.fake { border-color: var(--red); border-style: dashed; color: var(--red); }
 
 .guess-row { display: flex; gap: 10px; margin-top: 8px; }
 
@@ -255,6 +276,23 @@ p { line-height: 1.5; }
 
 .stats strong { color: var(--amber); }
 
+.streak-line { font-size: 18px; margin: 0 0 20px; color: var(--ink); }
+.streak-line strong { color: var(--amber); }
+
+/* The words played, with a tick for each recovered word and a cross for each missed one. */
+.recap { margin-bottom: 22px; }
+.recap h2 { font-size: 16px; }
+.recap-list { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.recap-list li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.recap-list li.good { background: #1e3a1e; color: var(--green); }
+.recap-list li.bad { background: #3d1d17; color: var(--red); }
+
 .share { margin-bottom: 22px; }
 .share label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 700; color: var(--muted); }
 .share-row { display: flex; gap: 10px; }
@@ -271,3 +309,19 @@ p { line-height: 1.5; }
 }
 
 .summary-foot { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* --- Narrow screens: one column of cards, smaller tiles, stacked actions. --- */
+@media (max-width: 640px) {
+  body { padding: 16px 12px 32px; }
+  h1 { font-size: 40px; }
+  .tagline { font-size: 18px; }
+  .cards { grid-template-columns: 1fr; }
+  .howto-grid { grid-template-columns: 1fr; }
+  .tile { width: 38px; height: 46px; font-size: 24px; }
+  .skeleton { gap: 5px; }
+  .guess-row { flex-direction: column; }
+  #submit-btn { width: 100%; }
+  .stats { grid-template-columns: 1fr; }
+  .final-score strong { font-size: 44px; }
+  .hud-item.timer { margin-left: 0; }
+}
