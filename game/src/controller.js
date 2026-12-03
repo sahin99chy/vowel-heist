@@ -7,17 +7,18 @@ import {
   pickLightningPool, rankFor, skipRound, timeOutRound, todayKey, useHint,
 } from './game.js';
 import { createRandom } from './random.js';
-import { announce, renderHowTo, renderMenu, renderPlay, renderSummary, updatePlay } from './render.js';
+import { createLadder, currentWord, giveUpLadder, LADDER_ROUNDS, pickLadders, stepLadder } from './ladder.js';
+import { announce, renderHowTo, renderLadderPlay, renderMenu, renderPlay, renderSummary, updateLadderPlay, updatePlay } from './render.js';
 import { isMuted, playSound, setMuted } from './sound.js';
 import { milestoneLabel, slam, solveFlash } from './fx.js';
 
 const BESTS_KEY = 'vowel-heist.bests';
 const OLD_BEST_KEY = 'vowel-heist.best';
-const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain'];
+const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain', 'ladder'];
 
 /** The best score per mode, as stored: one number per mode. */
 function readBests() {
-  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0 };
+  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0, ladder: 0 };
   try {
     const raw = window.localStorage.getItem(BESTS_KEY);
     if (raw) {
@@ -82,10 +83,15 @@ export function createController(app) {
     words: [],
     roundIndex: 0,
     round: null,
+    ladders: [],
+    ladderIndex: 0,
+    ladder: null,
+    ladderDef: null,
     score: 0,
     streak: 0,
     chain: 0,
     bestChain: 0,
+    perfectClimbs: 0,
     bests: readBests(),
     dailyKey: todayKey(),
     dailyStreak: readStreak().streak,
@@ -113,7 +119,7 @@ export function createController(app) {
 
   function freshSummary() {
     return {
-      totalScore: 0, solved: 0, bestStreak: 0, bestChain: 0, roundsPlayed: 0,
+      totalScore: 0, solved: 0, bestStreak: 0, bestChain: 0, perfectClimbs: 0, roundsPlayed: 0,
       quitEarly: false, timedOut: false, vowelsRecovered: 0,
       solvedByBand: { easy: 0, medium: 0, hard: 0 },
       words: [],
@@ -181,6 +187,22 @@ export function createController(app) {
     beginGame();
   }
 
+  function startLadder(rand = Math.random) {
+    game.mode = 'ladder';
+    game.modeLabel = 'Ladder';
+    game.rand = rand;
+    game.ladders = pickLadders(rand);
+    beginGame();
+  }
+
+  /** Set up the current ladder: the start word, the target, and the par. */
+  function startLadderRound() {
+    game.ladderDef = game.ladders[game.ladderIndex];
+    game.ladder = createLadder(game.ladderDef);
+    game.feedback = `Climb from ${game.ladderDef.start} to ${game.ladderDef.target}. Change one letter at a time — every step must be a real word.`;
+    renderLadderPlay(app, game);
+  }
+
   function startLightning(rand = Math.random) {
     game.mode = 'lightning';
     game.modeLabel = 'Lightning';
@@ -206,13 +228,16 @@ export function createController(app) {
     playSound('click');
     game.screen = 'play';
     game.roundIndex = 0;
+    game.ladderIndex = 0;
     game.score = 0;
     game.streak = 0;
     game.chain = 0;
     game.bestChain = 0;
+    game.perfectClimbs = 0;
     game.summary = freshSummary();
     game.summaryTitle = '';
-    startRound();
+    if (game.mode === 'ladder') startLadderRound();
+    else startRound();
   }
 
   function scoring() {
@@ -226,7 +251,12 @@ export function createController(app) {
   }
 
   function afterRound() {
-    if (game.screen !== 'play' || !game.round || !game.round.over) return;
+    if (game.screen !== 'play') return;
+    if (game.mode === 'ladder') {
+      afterLadder();
+      return;
+    }
+    if (!game.round || !game.round.over) return;
     const round = game.round;
     const s = game.summary;
     s.roundsPlayed += 1;
@@ -263,8 +293,47 @@ export function createController(app) {
     updatePlay(app, game);
   }
 
+  /** Move on after a ladder: record it, then the next ladder or the summary. */
+  function afterLadder() {
+    const ladder = game.ladder;
+    const def = game.ladderDef;
+    if (!ladder || !ladder.over) return;
+    const s = game.summary;
+    s.roundsPlayed += 1;
+    s.words.push({ word: `${ladder.start} → ${ladder.target}`, solved: ladder.solved, band: 'easy' });
+    if (ladder.solved) {
+      s.solved += 1;
+      s.vowelsRecovered += ladder.path.join('').replace(/[^AEIOU]/g, '').length;
+      game.score += ladder.points;
+      game.streak += 1;
+      if (game.streak > s.bestStreak) s.bestStreak = game.streak;
+      if (ladder.steps === ladder.par) {
+        game.perfectClimbs += 1;
+        s.perfectClimbs = game.perfectClimbs;
+      }
+    } else {
+      game.streak = 0;
+    }
+    if (game.ladderIndex + 1 >= game.ladders.length) {
+      endGame(false);
+      return;
+    }
+    game.ladderIndex += 1;
+    startLadderRound();
+    // Keep the result of the ladder that just ended visible at the top of the next one.
+    game.feedback = ladder.solved
+      ? `Climbed! +${ladder.points} points. Next ladder:`
+      : `The shortest climb was ${def.path.join(' → ')}. Next ladder:`;
+    updateLadderPlay(app, game);
+  }
+
   function submitGuess(raw) {
-    if (game.screen !== 'play' || !game.round || game.round.over) return;
+    if (game.screen !== 'play') return;
+    if (game.mode === 'ladder') {
+      submitStep(raw);
+      return;
+    }
+    if (!game.round || game.round.over) return;
     const result = guessWord(game.round, raw, scoring());
     if (!result.ok) {
       game.feedback = result.message;
@@ -289,6 +358,33 @@ export function createController(app) {
     }
   }
 
+  /** Try to climb one rung of the current ladder. */
+  function submitStep(raw) {
+    if (!game.ladder || game.ladder.over) return;
+    const result = stepLadder(game.ladder, raw);
+    if (!result.ok) {
+      game.feedback = result.message;
+      updateLadderPlay(app, game);
+      return;
+    }
+    if (result.outcome === 'solved') {
+      playSound('correct');
+      solveFlash();
+      if (game.ladder.steps === game.ladder.par) {
+        slam('PERFECT CLIMB!');
+        playSound('slam');
+      }
+    } else {
+      playSound('click');
+    }
+    game.feedback = result.message;
+    updateLadderPlay(app, game);
+    if (game.ladder.over) {
+      // Let the player read the result before the next ladder appears.
+      scheduleAdvance(result.outcome === 'solved' ? 1400 : 1600);
+    }
+  }
+
   function hint() {
     if (game.screen !== 'play' || !game.round || game.round.over) return;
     const result = useHint(game.round);
@@ -298,12 +394,27 @@ export function createController(app) {
   }
 
   function skip() {
-    if (game.screen !== 'play' || !game.round || game.round.over) return;
+    if (game.screen !== 'play') return;
+    if (game.mode === 'ladder') {
+      giveUp();
+      return;
+    }
+    if (!game.round || game.round.over) return;
     const result = skipRound(game.round);
     playSound('click');
     game.feedback = result.message;
     updatePlay(app, game);
     scheduleAdvance(1600);
+  }
+
+  /** Give up on the current ladder: 0 points, and the shortest climb is revealed. */
+  function giveUp() {
+    if (!game.ladder || game.ladder.over) return;
+    const result = giveUpLadder(game.ladder, game.ladderDef);
+    playSound('click');
+    game.feedback = result.message;
+    updateLadderPlay(app, game);
+    scheduleAdvance(2000);
   }
 
   function quit() {
@@ -350,7 +461,9 @@ export function createController(app) {
       : game.summary.quitEarly
         ? 'Game ended early'
         : game.summary.solved === game.summary.roundsPlayed
-          ? game.mode === 'chain' ? 'Chain complete — every link held!' : 'Every vowel recovered!'
+          ? game.mode === 'chain' ? 'Chain complete — every link held!'
+            : game.mode === 'ladder' ? 'Every ladder climbed!'
+              : 'Every vowel recovered!'
           : 'Game over';
     if (!game.summary.quitEarly && game.summary.solved === game.summary.roundsPlayed
       && game.summary.roundsPlayed > 0) playSound('win');
@@ -397,7 +510,12 @@ export function createController(app) {
       window.clearTimeout(pendingAdvance);
       pendingAdvance = null;
     }
-    if (game.screen === 'play' && game.round && game.round.over) afterRound();
+    if (game.screen !== 'play') return;
+    if (game.mode === 'ladder') {
+      if (game.ladder && game.ladder.over) afterRound();
+      return;
+    }
+    if (game.round && game.round.over) afterRound();
   }
 
   // Set the Lightning clock to a fixed number of seconds, for a staged scene.
@@ -411,6 +529,10 @@ export function createController(app) {
     if (game.mode === 'daily') {
       const streak = game.dailyStreak > 1 ? `, streak ${game.dailyStreak} days` : '';
       return `Vowel Heist Daily ${game.dailyKey}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}${streak}`;
+    }
+    if (game.mode === 'ladder') {
+      const perfect = s.perfectClimbs > 0 ? `, ${s.perfectClimbs} perfect climb${s.perfectClimbs === 1 ? '' : 's'}` : '';
+      return `Vowel Heist Ladder: ${s.solved}/${s.roundsPlayed} ladders, ${game.score} pts, rank ${game.rank}${perfect}`;
     }
     return `Vowel Heist ${game.modeLabel}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}`;
   }
@@ -444,6 +566,7 @@ export function createController(app) {
     classic: () => startClassic(),
     swap: () => startSwap(),
     chain: () => startChain(),
+    ladder: () => startLadder(),
     lightning: () => startLightning(),
     daily: () => startDaily(),
     howto: () => showHowTo('menu'),
@@ -453,6 +576,7 @@ export function createController(app) {
       if (game.mode === 'classic') startClassic();
       else if (game.mode === 'swap') startSwap();
       else if (game.mode === 'chain') startChain();
+      else if (game.mode === 'ladder') startLadder();
       else if (game.mode === 'lightning') startLightning();
       else startDaily(game.dailyKey);
     },
@@ -476,6 +600,7 @@ export function createController(app) {
     startClassic,
     startSwap,
     startChain,
+    startLadder,
     startLightning,
     startDaily,
     submitGuess,
