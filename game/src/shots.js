@@ -25,9 +25,10 @@ export function stageShot(name, controller, seed) {
   const { game } = controller;
   const rand = controller.seededRandom(seed);
   if (name === 'play') {
-    // Classic, seed 1: round 1 solved, round 2 in progress with one wrong guess and one
-    // hint used, so the frame shows guesses, feedback and a half-recovered word.
-    controller.startClassic(rand);
+    // Fake Vowels, seed 1: round 1 solved, round 2 in progress with one wrong guess and one
+    // hint used, so the frame shows the fake vowels in red, the guesses, the feedback and a
+    // half-recovered word.
+    controller.startSwap(rand);
     controller.submitGuess(game.round.word);
     controller.advance();
     controller.submitGuess(wrongGuessFor(game.round.word));
