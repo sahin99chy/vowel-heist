@@ -26,24 +26,26 @@ export function stageShot(name, controller, seed) {
   const { game } = controller;
   const rand = controller.seededRandom(seed);
   if (name === 'play') {
-    // Word Chain, seed 1: three words solved in a row (the third fires the ON FIRE! slam
-    // and the chain badge reads Chain x3), round 4 in progress with one wrong guess and one
-    // hint used, so the frame shows the chain, the slam, the guesses and a half-recovered word.
-    controller.startChain(rand);
-    for (let i = 0; i < 3; i += 1) {
-      controller.submitGuess(game.round.word);
-      controller.advance();
+    // Word Ladder, seed 1: climb the first ladder to one step from the target, so the
+    // frame shows the ladder path filling in, the current word gold, and the target at
+    // the top. The steps come from the ladder's own shortest path, so any seed works.
+    controller.startLadder(rand);
+    const def = game.ladderDef;
+    for (let i = 1; i < def.path.length - 1; i += 1) {
+      controller.submitGuess(def.path[i]);
     }
-    controller.submitGuess(wrongGuessFor(game.round.word));
-    controller.hint();
     return;
   }
   if (name === 'end') {
-    // Word Chain, seed 1: every round solved, so the frame is the end-of-game summary with
-    // the longest chain (10) on it. The slams from the play are cleared so the summary is clean.
-    controller.startChain(rand);
+    // Word Ladder, seed 1: every ladder solved by its shortest path, so the frame is
+    // the end-of-game summary with the perfect climbs on it. The slams from the play
+    // are cleared so the summary is clean.
+    controller.startLadder(rand);
     for (let i = 0; i < 10; i += 1) {
-      controller.submitGuess(game.round.word);
+      const def = game.ladderDef;
+      for (let j = 1; j < def.path.length; j += 1) {
+        controller.submitGuess(def.path[j]);
+      }
       controller.advance();
     }
     clearFx();
