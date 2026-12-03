@@ -1,0 +1,191 @@
+// The rules of VOWEL HEIST, with no DOM in them: the same rules the terminal game used.
+// Someone stole all the vowels from the dictionary. Each round shows a real word with its
+// vowels hidden (C _ M P _ T _ R) plus a clue; type the full word to recover it.
+import { EASY, MEDIUM, HARD } from './words.js';
+import { createRandom, shuffle } from './random.js';
+
+export const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
+
+export const WRONG_GUESS_PENALTY = 15;
+export const HINT_COST = 10;
+export const CLASSIC_ROUNDS = 10;
+export const CLASSIC_MAX_WRONG = 3;
+export const CLASSIC_MAX_HINTS = 2;
+export const LIGHTNING_SECONDS = 60;
+export const LIGHTNING_MAX_WRONG = 2;
+export const LIGHTNING_MAX_HINTS = 1;
+export const LIGHTNING_STREAK_CAP = 50;
+export const DAILY_WORDS = 5;
+
+export function isVowel(letter) {
+  return VOWELS.has(letter);
+}
+
+/** The positions of the vowels in a word, left to right. */
+export function vowelPositions(word) {
+  const positions = [];
+  for (let i = 0; i < word.length; i += 1) {
+    if (isVowel(word[i])) positions.push(i);
+  }
+  return positions;
+}
+
+/** The word as tiles: each letter, or null where a stolen vowel is still hidden. */
+export function skeletonTiles(word, revealed) {
+  return [...word].map((letter, i) => (isVowel(letter) && !revealed.has(i) ? null : letter));
+}
+
+/** Points for a word before penalties and bonuses: 40 + 10 per letter. */
+export function basePoints(word) {
+  return 40 + 10 * word.length;
+}
+
+/** Streak bonus: +10 per consecutive correct answer before this one. */
+export function streakBonus(streakBefore) {
+  return 10 * streakBefore;
+}
+
+/** The rank a final score earns, from Vowel Victim up to Dictionary Legend. */
+export function rankFor(score) {
+  if (score >= 1500) return 'Dictionary Legend';
+  if (score >= 1200) return 'Grand Vowel Master';
+  if (score >= 900) return 'Master Word Detective';
+  if (score >= 600) return 'Vowel Hunter';
+  if (score >= 300) return 'Word Sleuth';
+  if (score >= 100) return 'Rookie Recoverer';
+  return 'Vowel Victim';
+}
+
+/** Classic: 3 short, 4 medium, 3 long words, no repeats. */
+export function pickClassicWords(rand) {
+  const picked = [];
+  for (const entry of shuffle(EASY, rand).slice(0, 3)) picked.push({ entry, band: 'easy' });
+  for (const entry of shuffle(MEDIUM, rand).slice(0, 4)) picked.push({ entry, band: 'medium' });
+  for (const entry of shuffle(HARD, rand).slice(0, 3)) picked.push({ entry, band: 'hard' });
+  return picked;
+}
+
+/** Daily: 2 short, 2 medium, 1 long word, seeded by the date, so everyone plays the same set. */
+export function pickDailyWords(dateKey) {
+  const seed = Number.parseInt(dateKey.replace(/-/g, ''), 10);
+  const rand = createRandom(seed);
+  const picked = [];
+  for (const entry of shuffle(EASY, rand).slice(0, 2)) picked.push({ entry, band: 'easy' });
+  for (const entry of shuffle(MEDIUM, rand).slice(0, 2)) picked.push({ entry, band: 'medium' });
+  for (const entry of shuffle(HARD, rand).slice(0, 1)) picked.push({ entry, band: 'hard' });
+  return picked;
+}
+
+/** Lightning: the whole bank, shuffled once per game. */
+export function pickLightningPool(rand) {
+  const pool = [];
+  for (const entry of EASY) pool.push({ entry, band: 'easy' });
+  for (const entry of MEDIUM) pool.push({ entry, band: 'medium' });
+  for (const entry of HARD) pool.push({ entry, band: 'hard' });
+  return shuffle(pool, rand);
+}
+
+/** Today's date as YYYY-MM-DD, in the player's own time zone. */
+export function todayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// ---------------------------------------------------------------------------
+// One round: the word, what the player has done to it, and what it is worth.
+// ---------------------------------------------------------------------------
+
+export function createRound(entry, band, maxWrong, maxHints) {
+  return {
+    entry,
+    band,
+    word: entry.word,
+    revealed: new Set(),
+    wrongGuesses: 0,
+    hintsUsed: 0,
+    guesses: [],
+    maxWrong,
+    maxHints,
+    over: false,
+    solved: false,
+    gaveUp: false,
+    timedOut: false,
+    points: 0,
+  };
+}
+
+/** Reveal the next stolen vowel. Costs 10 points, and a round allows only so many. */
+export function useHint(round) {
+  if (round.over) return { ok: false, message: 'This round is over.' };
+  if (round.hintsUsed >= round.maxHints) return { ok: false, message: 'No hints left for this round.' };
+  const next = vowelPositions(round.word).find((pos) => !round.revealed.has(pos));
+  if (next === undefined) return { ok: false, message: 'Every vowel is already revealed.' };
+  round.revealed.add(next);
+  round.hintsUsed += 1;
+  return {
+    ok: true,
+    message: `A vowel is recovered: the letter at position ${next + 1} is "${round.word[next]}". (-10 points)`,
+  };
+}
+
+/**
+ * Try a guess. `scoring` holds the streak before this round, an optional cap on the streak
+ * bonus (Lightning), and an optional speed bonus in points (Lightning's seconds left).
+ */
+export function guessWord(round, raw, scoring) {
+  const answer = raw.trim().toUpperCase();
+  if (answer === '') {
+    return { ok: false, outcome: 'empty', message: 'Type a guess, or use Hint, Skip or Quit. An empty answer costs nothing.' };
+  }
+  if (answer === round.word) {
+    const bonus = scoring.streakBonusCap !== undefined
+      ? Math.min(streakBonus(scoring.streakBefore), scoring.streakBonusCap)
+      : streakBonus(scoring.streakBefore);
+    const timeBonus = scoring.timeBonus ?? 0;
+    const points = basePoints(round.word) + bonus + timeBonus
+      - WRONG_GUESS_PENALTY * round.wrongGuesses - HINT_COST * round.hintsUsed;
+    round.over = true;
+    round.solved = true;
+    round.points = points;
+    round.guesses.push({ text: raw.trim(), correct: true });
+    const parts = [`Recovered! ${round.word} — ${round.entry.clue}.`, `+${points} points (base ${basePoints(round.word)}`];
+    if (bonus > 0) parts[1] += ` + streak bonus ${bonus}`;
+    if (timeBonus > 0) parts[1] += ` + speed bonus ${timeBonus}`;
+    if (round.wrongGuesses > 0) parts[1] += ` - ${WRONG_GUESS_PENALTY * round.wrongGuesses} for wrong guesses`;
+    if (round.hintsUsed > 0) parts[1] += ` - ${HINT_COST * round.hintsUsed} for hints`;
+    parts[1] += ')';
+    return { ok: true, outcome: 'solved', points, message: parts.join(' ') };
+  }
+  round.wrongGuesses += 1;
+  round.guesses.push({ text: raw.trim(), correct: false });
+  if (round.wrongGuesses >= round.maxWrong) {
+    round.over = true;
+    return {
+      ok: true,
+      outcome: 'failed',
+      message: `${round.maxWrong} wrong ${round.maxWrong === 1 ? 'guess' : 'guesses'}. The word was ${round.word}. The vowels stay stolen this time.`,
+    };
+  }
+  const left = round.maxWrong - round.wrongGuesses;
+  return {
+    ok: true,
+    outcome: 'wrong',
+    message: `Not quite. "${raw.trim()}" is not the word. ${left} ${left === 1 ? 'try' : 'tries'} left (-15 points if you solve it).`,
+  };
+}
+
+/** Give up on the round: 0 points, and the answer is revealed. */
+export function skipRound(round) {
+  round.over = true;
+  round.gaveUp = true;
+  return { ok: true, message: `Gave up. The word was ${round.word}.` };
+}
+
+/** The clock ran out mid-round: 0 points, and the answer is revealed. */
+export function timeOutRound(round) {
+  round.over = true;
+  round.timedOut = true;
+  return { ok: true, message: `Time's up! The word was ${round.word}.` };
+}
