@@ -38,15 +38,18 @@ export function historyHtml(round) {
   )).join('')}</ul>`;
 }
 
-function modeCard(mode, title, lines, cta) {
-  return `<button class="card" type="button" data-action="${mode}">
-    <span class="card-title">${title}</span>
+function modeCard(mode, title, lines, cta, opts = {}) {
+  const best = opts.best > 0 ? `<span class="card-best">Best: ${opts.best}</span>` : '';
+  const tag = opts.tag ? `<span class="card-tag">${opts.tag}</span>` : '';
+  return `<button class="card${opts.wide ? ' wide' : ''}" type="button" data-action="${mode}">
+    <span class="card-title">${title}${tag}</span>
     ${lines.map((line) => `<span class="card-line">${line}</span>`).join('')}
+    ${best}
     <span class="card-cta">${cta}</span>
   </button>`;
 }
 
-/** The menu: the title, the twist in one line, and the three ways to play. */
+/** The menu: the title, the twist in one line, and the five ways to play. */
 export function renderMenu(app, state) {
   app.innerHTML = `
   <main class="screen menu">
@@ -54,19 +57,19 @@ export function renderMenu(app, state) {
     <h1>VOWEL HEIST</h1>
     <p class="tagline">Someone stole all the vowels from the dictionary.<br>Recover them, one word at a time.</p>
     <div class="cards">
-      ${modeCard('classic', 'Classic', ['10 rounds', '3 short · 4 medium · 3 long', '3 wrong guesses ends a round'], 'Play Classic →')}
-      ${modeCard('swap', 'Fake Vowels', ['10 rounds', 'Every vowel replaced by a fake', 'Spot the fakes, steal the real word back'], 'Play Fake Vowels →')}
-      ${modeCard('lightning', 'Lightning', ['60 seconds on the clock', 'As many words as you can', '2 wrong guesses ends a word'], 'Play Lightning →')}
-      ${modeCard('daily', 'Daily Puzzle', ['5 words, new every day', 'The same set for everyone', `Today: ${esc(state.dailyKey)}`], 'Play Daily →')}
+      ${modeCard('classic', 'Classic', ['10 rounds', '3 short · 4 medium · 3 long', '3 wrong guesses ends a round'], 'Play Classic →', { best: state.bests.classic })}
+      ${modeCard('swap', 'Fake Vowels', ['10 rounds', 'Every vowel replaced by a fake', 'Spot the fakes, steal the real word back'], 'Play Fake Vowels →', { best: state.bests.swap })}
+      ${modeCard('chain', 'Word Chain', ['10 rounds', 'Each word starts with the last letter of the last one', 'Keep the chain alive for bonus points'], 'Play Word Chain →', { best: state.bests.chain, tag: 'NEW', wide: true })}
+      ${modeCard('lightning', 'Lightning', ['60 seconds on the clock', 'As many words as you can', '2 wrong guesses ends a word'], 'Play Lightning →', { best: state.bests.lightning })}
+      ${modeCard('daily', 'Daily Puzzle', ['5 words, new every day', 'The same set for everyone', `Today: ${esc(state.dailyKey)}`], 'Play Daily →', { best: state.bests.daily })}
     </div>
     <div class="menu-foot">
       <button class="btn ghost" type="button" data-action="howto">How to play</button>
       <button class="btn ghost" type="button" data-action="mute">${isMuted() ? 'Sound off' : 'Sound on'}</button>
-      ${state.best > 0 ? `<p class="best">Best Classic score: <strong>${state.best}</strong></p>` : '<p class="best">No games played yet. The vowels are waiting.</p>'}
-      ${state.dailyStreak > 0 ? `<p class="streak">Daily streak: <strong>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</strong></p>` : ''}
+      ${state.dailyStreak > 0 ? `<p class="streak">Daily streak: <strong>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</strong></p>` : '<p class="best">No games played yet. The vowels are waiting.</p>'}
     </div>
   </main>`;
-  announce(app, 'Vowel Heist. Pick Classic, Lightning or Daily, or read how to play.');
+  announce(app, 'Vowel Heist. Pick Classic, Fake Vowels, Word Chain, Lightning or Daily, or read how to play.');
 }
 
 /** The how-to-play screen: the twist, the rules, the controls and the scoring, all on screen. */
@@ -98,7 +101,10 @@ export function renderHowTo(app, from) {
       <section>
         <h2>The modes</h2>
         <p><strong>Classic</strong>: 10 rounds, 2 hints a round. <strong>Fake Vowels</strong>: 10 rounds,
-        the vowels are fakes. <strong>Lightning</strong>: 60 seconds, 1 hint a word.
+        the vowels are fakes. <strong>Word Chain</strong>: 10 rounds, each word starts with the
+        last letter of the last one; every link adds <strong>10 bonus points</strong>, and a wrong
+        answer or a skip breaks the chain.
+        <strong>Lightning</strong>: 60 seconds, 1 hint a word.
         <strong>Daily</strong>: 5 words, the same for everyone that day.</p>
       </section>
       <section>
@@ -107,10 +113,12 @@ export function renderHowTo(app, from) {
         The red letters are fakes. A hint reveals one true vowel; trust the clue, not the letters.</p>
       </section>
       <section>
-        <h2>Sound &amp; streaks</h2>
+        <h2>Sound, streaks &amp; slams</h2>
         <p>The game plays a short sound for a recovered word, a wrong guess and a hint — turn it
         off with <strong>Sound off</strong> on the menu. Finish the Daily puzzle on consecutive
-        days to build a <strong>streak</strong>, shown on the menu.</p>
+        days to build a <strong>streak</strong>, shown on the menu. Solve 3 in a row and the game
+        shouts <strong>ON FIRE!</strong>, 5 is <strong>UNSTOPPABLE!</strong>, 8 is
+        <strong>LEGENDARY!</strong>. Your best score in each mode is kept on its menu card.</p>
       </section>
     </div>
     <div class="howto-foot">
@@ -118,6 +126,13 @@ export function renderHowTo(app, from) {
     </div>
   </main>`;
   announce(app, 'How to play. The vowels have been stolen. Type the full word to recover it.');
+}
+
+/** The line under the clue: length, vowels, band, and in Word Chain the letter it starts with. */
+function wordlenText(round) {
+  const vowels = round.word.replace(/[^AEIOU]/g, '').length;
+  const base = `${round.word.length} letters · ${vowels} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}`;
+  return round.chained && round.required ? `${base} · starts with ${esc(round.required)}` : base;
 }
 
 /** The play screen shell: HUD, clue, skeleton, guess box, feedback, history, actions. */
@@ -130,11 +145,12 @@ export function renderPlay(app, game) {
       <span class="hud-item" id="hud-round">${game.mode === 'lightning' ? `Word ${game.roundIndex + 1}` : `Round ${game.roundIndex + 1} of ${game.words.length}`}</span>
       <span class="hud-item" id="hud-score">Score <strong>${game.score}</strong></span>
       <span class="hud-item" id="hud-streak">Streak <strong>${game.streak}</strong></span>
+      ${game.mode === 'chain' ? `<span class="hud-item chain-badge" id="hud-chain">Chain ×${game.chain}</span>` : ''}
       ${game.mode === 'lightning' ? `<span class="hud-item timer" id="hud-timer">${game.clockSeconds ?? 60}s</span>` : ''}
     </header>
     <section class="round">
       <p class="clue" id="clue">Clue: ${esc(round.entry.clue)}</p>
-      <p class="wordlen" id="wordlen">${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}</p>
+      <p class="wordlen" id="wordlen">${wordlenText(round)}</p>
       <div class="skeleton" id="skeleton" aria-label="The word with its vowels hidden">${skeletonHtml(round)}</div>
       <form id="guess-form" autocomplete="off">
         <label for="guess-input">Your answer</label>
@@ -173,7 +189,9 @@ export function updatePlay(app, game) {
   set('hud-streak', `Streak <strong>${game.streak}</strong>`);
   if (game.mode === 'lightning') set('hud-timer', `${game.clockSeconds ?? 60}s`);
   set('clue', `Clue: ${esc(round.entry.clue)}`);
-  set('wordlen', `${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}`);
+  set('wordlen', wordlenText(round));
+  const chain = app.querySelector('#hud-chain');
+  if (chain) chain.textContent = `Chain ×${game.chain}`;
   set('skeleton', skeletonHtml(round));
   set('feedback', esc(game.feedback));
   set('history', historyHtml(round));
@@ -190,6 +208,9 @@ export function renderSummary(app, game) {
   const bandRows = ['easy', 'medium', 'hard'].map((band) => (
     `<li><span>${band === 'easy' ? 'Short' : band === 'medium' ? 'Medium' : 'Long'} words</span><strong>${s.solvedByBand[band]}</strong></li>`
   )).join('');
+  const chainRow = game.mode === 'chain'
+    ? `<li><span>Longest chain</span><strong>${s.bestChain}</strong></li>`
+    : '';
   const recap = s.words.length > 0
     ? `<div class="recap">
         <h2>The words</h2>
@@ -219,6 +240,7 @@ export function renderSummary(app, game) {
       <li><span>Words recovered</span><strong>${s.solved} of ${s.roundsPlayed}</strong></li>
       <li><span>Vowels recovered</span><strong>${s.vowelsRecovered}</strong></li>
       <li><span>Best streak</span><strong>${s.bestStreak}</strong></li>
+      ${chainRow}
       ${bandRows}
     </ul>
     ${recap}
