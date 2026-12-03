@@ -367,6 +367,41 @@ p { line-height: 1.5; }
 }
 .card-best { font-size: 14px; color: var(--gold); font-weight: 700; }
 
+/* Word Ladder: the par badge in the HUD and the vertical ladder path. The target sits
+ * at the top, the rungs climbed so far below it (most recent first), and the start word
+ * at the bottom. The current word is gold; the target is dimmed until it is reached. */
+.par-badge { border-color: var(--amber); color: var(--amber); font-weight: 800; }
+.ladder-path {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+.rung {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.rung-word {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: var(--ink);
+}
+.rung-tag { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted); }
+.rung.current { background: rgba(242, 201, 76, 0.14); border: 2px solid var(--amber); }
+.rung.current .rung-word { color: var(--amber); }
+.rung.current .rung-tag { color: var(--amber); }
+.rung.goal .rung-word { color: var(--muted); }
+.rung.goal .rung-tag { color: var(--gold); }
+.rung.start .rung-tag { color: var(--muted); }
+
 /* --- Narrow screens: one column of cards, smaller tiles, stacked actions. --- */
 @media (max-width: 640px) {
   body { padding: 16px 12px 32px; }
