@@ -35,6 +35,25 @@ export function skeletonTiles(word, revealed) {
   return [...word].map((letter, i) => (isVowel(letter) && !revealed.has(i) ? null : letter));
 }
 
+/** A wrong vowel: any vowel except the one given. Fake Vowels mode shows these. */
+export function fakeVowel(letter, rand) {
+  const others = ['A', 'E', 'I', 'O', 'U'].filter((v) => v !== letter);
+  return others[Math.floor(rand() * others.length)];
+}
+
+/**
+ * The word as shown in Fake Vowels mode: consonants as they are, each vowel replaced by a
+ * wrong vowel until it is revealed, when the true vowel shows. `swapped` maps each vowel
+ * position to the fake letter shown there; it is fixed when the round is created.
+ */
+export function swapTiles(word, revealed, swapped) {
+  return [...word].map((letter, i) => {
+    if (!isVowel(letter)) return { letter, fake: false };
+    if (revealed.has(i)) return { letter, fake: false };
+    return { letter: swapped.get(i), fake: true };
+  });
+}
+
 /** Points for a word before penalties and bonuses: 40 + 10 per letter. */
 export function basePoints(word) {
   return 40 + 10 * word.length;
@@ -56,7 +75,7 @@ export function rankFor(score) {
   return 'Vowel Victim';
 }
 
-/** Classic: 3 short, 4 medium, 3 long words, no repeats. */
+/** Classic: 3 short, 4 medium, 3 long words, no repeats. Fake Vowels uses the same pick. */
 export function pickClassicWords(rand) {
   const picked = [];
   for (const entry of shuffle(EASY, rand).slice(0, 3)) picked.push({ entry, band: 'easy' });
@@ -97,8 +116,8 @@ export function todayKey(date = new Date()) {
 // One round: the word, what the player has done to it, and what it is worth.
 // ---------------------------------------------------------------------------
 
-export function createRound(entry, band, maxWrong, maxHints) {
-  return {
+export function createRound(entry, band, maxWrong, maxHints, opts = {}) {
+  const round = {
     entry,
     band,
     word: entry.word,
@@ -113,7 +132,17 @@ export function createRound(entry, band, maxWrong, maxHints) {
     gaveUp: false,
     timedOut: false,
     points: 0,
+    // Fake Vowels mode: each vowel position shows a wrong vowel until it is revealed.
+    swap: opts.swap === true,
+    swapped: new Map(),
   };
+  if (round.swap) {
+    const rand = opts.rand ?? Math.random;
+    for (const pos of vowelPositions(round.word)) {
+      round.swapped.set(pos, fakeVowel(round.word[pos], rand));
+    }
+  }
+  return round;
 }
 
 /** Reveal the next stolen vowel. Costs 10 points, and a round allows only so many. */
@@ -150,6 +179,9 @@ export function guessWord(round, raw, scoring) {
     round.solved = true;
     round.points = points;
     round.guesses.push({ text: raw.trim(), correct: true });
+    // The word is recovered: every vowel shows, so the player sees the whole word
+    // during the pause before the next round.
+    for (const pos of vowelPositions(round.word)) round.revealed.add(pos);
     const parts = [`Recovered! ${round.word} — ${round.entry.clue}.`, `+${points} points (base ${basePoints(round.word)}`];
     if (bonus > 0) parts[1] += ` + streak bonus ${bonus}`;
     if (timeBonus > 0) parts[1] += ` + speed bonus ${timeBonus}`;
