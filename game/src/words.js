@@ -1,4 +1,4 @@
-// EASY: 80 words, every word a real English word, every clue a short accurate definition.
+// EASY: 120 words, every word a real English word, every clue a short accurate definition.
 export const EASY = [
   { word: "APPLE", clue: "A round fruit that grows on trees" },
   { word: "BREAD", clue: "Food made from baked dough" },
@@ -100,9 +100,29 @@ export const EASY = [
   { word: "QUILT", clue: "A warm bed cover made of stitched layers" },
   { word: "ROPE", clue: "You tie things with it" },
   { word: "SHELL", clue: "The hard cover of a snail" },
+  { word: "BEAN", clue: "A small seed that grows in a pod" },
+  { word: "CORN", clue: "Yellow kernels that grow on a cob" },
+  { word: "COAT", clue: "A warm piece of clothing worn outside" },
+  { word: "BOOT", clue: "A sturdy shoe that covers the ankle" },
+  { word: "GOLD", clue: "A precious yellow metal" },
+  { word: "LEAD", clue: "A heavy grey metal" },
+  { word: "WARM", clue: "Pleasantly hot, not cold" },
+  { word: "COLD", clue: "Very chilly, not warm" },
+  { word: "LOVE", clue: "A deep feeling of affection" },
+  { word: "HATE", clue: "A strong feeling of dislike" },
+  { word: "SNAKE", clue: "A long reptile with no legs" },
+  { word: "CHESS", clue: "A board game with kings and queens" },
+  { word: "PASTA", clue: "Noodles served with sauce" },
+  { word: "ROBOT", clue: "A machine that moves and works on its own" },
+  { word: "SPACE", clue: "The vast area beyond the sky" },
+  { word: "EARTH", clue: "The planet we live on" },
+  { word: "OVEN", clue: "A hot box for baking food" },
+  { word: "PILOT", clue: "The person who flies a plane" },
+  { word: "NURSE", clue: "A person who cares for the sick" },
+  { word: "TEACH", clue: "To help someone learn" },
 ];
 
-// MEDIUM: 80 words, every word a real English word, every clue a short accurate definition.
+// MEDIUM: 120 words, every word a real English word, every clue a short accurate definition.
 export const MEDIUM = [
   { word: "BANANA", clue: "A long yellow fruit" },
   { word: "BRIDGE", clue: "A structure that carries a road over water" },
@@ -204,9 +224,29 @@ export const MEDIUM = [
   { word: "UNICORN", clue: "A horse with one horn in stories" },
   { word: "WAFFLE", clue: "A crisp cake with a grid pattern" },
   { word: "CANYON", clue: "A deep valley with steep sides" },
+  { word: "PYTHON", clue: "A large snake that squeezes its prey" },
+  { word: "WINTER", clue: "The coldest season of the year" },
+  { word: "SUMMER", clue: "The warmest season of the year" },
+  { word: "SPRING", clue: "The season when flowers bloom" },
+  { word: "AUTUMN", clue: "The season when leaves fall" },
+  { word: "FARMER", clue: "A person who grows crops and raises animals" },
+  { word: "SINGER", clue: "A person who sings songs" },
+  { word: "DANCER", clue: "A person who dances" },
+  { word: "WRITER", clue: "A person who writes books" },
+  { word: "READER", clue: "A person who reads books" },
+  { word: "CAPTAIN", clue: "The leader of a ship or a team" },
+  { word: "MYSTERY", clue: "Something strange that is hard to explain" },
+  { word: "BALLOON", clue: "A bag filled with air that floats" },
+  { word: "HARMONY", clue: "Notes that sound pleasant together" },
+  { word: "SUNRISE", clue: "The moment the sun comes up" },
+  { word: "FREEDOM", clue: "The state of being free" },
+  { word: "KINGDOM", clue: "A land ruled by a king or queen" },
+  { word: "DESKTOP", clue: "The top of a desk, or a computer's main screen" },
+  { word: "COMPASS", clue: "A tool whose needle points north" },
+  { word: "HORIZON", clue: "The line where the sky meets the land" },
 ];
 
-// HARD: 80 words, every word a real English word, every clue a short accurate definition.
+// HARD: 120 words, every word a real English word, every clue a short accurate definition.
 export const HARD = [
   { word: "ADVENTURE", clue: "An exciting and risky journey" },
   { word: "BUTTERFLY", clue: "An insect with large colourful wings" },
@@ -308,4 +348,24 @@ export const HARD = [
   { word: "LIFEGUARD", clue: "A person who watches swimmers to keep them safe" },
   { word: "MOTORCYCLE", clue: "A vehicle with two wheels and an engine" },
   { word: "SCARECROW", clue: "A figure in a field that scares birds away" },
+  { word: "BASEBALL", clue: "A game played with a bat and a ball" },
+  { word: "WAREHOUSE", clue: "A large building for storing goods" },
+  { word: "SEASHORE", clue: "The land along the edge of the sea" },
+  { word: "FIREBALL", clue: "A ball of fire in the sky" },
+  { word: "SNOWBALL", clue: "A ball of packed snow, thrown in winter" },
+  { word: "DOORBELL", clue: "A bell by the door that visitors ring" },
+  { word: "DOORSTEP", clue: "The step in front of a door" },
+  { word: "MOONBEAM", clue: "A beam of light from the moon" },
+  { word: "STARGAZER", clue: "A person who gazes at the stars" },
+  { word: "SURFBOARD", clue: "A board for riding ocean waves" },
+  { word: "SPACESHIP", clue: "A craft that flies beyond the sky" },
+  { word: "BLACKBIRD", clue: "A dark bird that sings" },
+  { word: "BLUEBERRY", clue: "A small round blue fruit" },
+  { word: "RASPBERRY", clue: "A soft red fruit that grows on a bush" },
+  { word: "STARLIGHT", clue: "The light that comes from the stars" },
+  { word: "GREENHOUSE", clue: "A glass building where plants grow" },
+  { word: "BLACKBERRY", clue: "A dark purple fruit that grows on a bush" },
+  { word: "SKATEBOARD", clue: "A board on wheels that you stand on and ride" },
+  { word: "BASKETBALL", clue: "A game played by throwing a ball through a hoop" },
+  { word: "VOLLEYBALL", clue: "A game played by hitting a ball over a net" },
 ];
