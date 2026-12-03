@@ -1,7 +1,8 @@
 // Drawing only: the game's state in, DOM out. Every screen is plain HTML with big, readable
 // text, so a screenshot shrunk to a contact sheet still reads. The play screen is rendered
 // once per round and then refreshed in place (updatePlay) so the guess box never loses focus.
-import { skeletonTiles } from './game.js';
+import { skeletonTiles, swapTiles } from './game.js';
+import { isMuted } from './sound.js';
 
 /** Escape text before it goes into the page. */
 export function esc(value) {
@@ -12,8 +13,16 @@ export function esc(value) {
     .replace(/"/g, '&quot;');
 }
 
-/** The word as letter tiles: consonants shown, stolen vowels blank. */
+/** The word as letter tiles: consonants shown, stolen vowels blank. In Fake Vowels mode
+ * the vowels shown are fakes, in red, until a hint or a solve reveals the true letter. */
 export function skeletonHtml(round) {
+  if (round.swap) {
+    return swapTiles(round.word, round.revealed, round.swapped)
+      .map((tile) => (tile.fake
+        ? `<span class="tile fake" aria-hidden="true">${esc(tile.letter)}</span>`
+        : `<span class="tile">${esc(tile.letter)}</span>`))
+      .join('');
+  }
   return skeletonTiles(round.word, round.revealed)
     .map((letter) => (letter === null
       ? '<span class="tile blank" aria-hidden="true">_</span>'
@@ -46,12 +55,15 @@ export function renderMenu(app, state) {
     <p class="tagline">Someone stole all the vowels from the dictionary.<br>Recover them, one word at a time.</p>
     <div class="cards">
       ${modeCard('classic', 'Classic', ['10 rounds', '3 short · 4 medium · 3 long', '3 wrong guesses ends a round'], 'Play Classic →')}
+      ${modeCard('swap', 'Fake Vowels', ['10 rounds', 'Every vowel replaced by a fake', 'Spot the fakes, steal the real word back'], 'Play Fake Vowels →')}
       ${modeCard('lightning', 'Lightning', ['60 seconds on the clock', 'As many words as you can', '2 wrong guesses ends a word'], 'Play Lightning →')}
       ${modeCard('daily', 'Daily Puzzle', ['5 words, new every day', 'The same set for everyone', `Today: ${esc(state.dailyKey)}`], 'Play Daily →')}
     </div>
     <div class="menu-foot">
       <button class="btn ghost" type="button" data-action="howto">How to play</button>
+      <button class="btn ghost" type="button" data-action="mute">${isMuted() ? 'Sound off' : 'Sound on'}</button>
       ${state.best > 0 ? `<p class="best">Best Classic score: <strong>${state.best}</strong></p>` : '<p class="best">No games played yet. The vowels are waiting.</p>'}
+      ${state.dailyStreak > 0 ? `<p class="streak">Daily streak: <strong>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</strong></p>` : ''}
     </div>
   </main>`;
   announce(app, 'Vowel Heist. Pick Classic, Lightning or Daily, or read how to play.');
@@ -85,8 +97,20 @@ export function renderHowTo(app, from) {
       </section>
       <section>
         <h2>The modes</h2>
-        <p><strong>Classic</strong>: 10 rounds, 2 hints a round. <strong>Lightning</strong>: 60 seconds,
-        1 hint a word. <strong>Daily</strong>: 5 words, the same for everyone that day.</p>
+        <p><strong>Classic</strong>: 10 rounds, 2 hints a round. <strong>Fake Vowels</strong>: 10 rounds,
+        the vowels are fakes. <strong>Lightning</strong>: 60 seconds, 1 hint a word.
+        <strong>Daily</strong>: 5 words, the same for everyone that day.</p>
+      </section>
+      <section>
+        <h2>Fake Vowels</h2>
+        <p>COMPUTER becomes <strong>C U M P E T O R</strong>: every vowel replaced by a wrong one.
+        The red letters are fakes. A hint reveals one true vowel; trust the clue, not the letters.</p>
+      </section>
+      <section>
+        <h2>Sound &amp; streaks</h2>
+        <p>The game plays a short sound for a recovered word, a wrong guess and a hint — turn it
+        off with <strong>Sound off</strong> on the menu. Finish the Daily puzzle on consecutive
+        days to build a <strong>streak</strong>, shown on the menu.</p>
       </section>
     </div>
     <div class="howto-foot">
@@ -110,7 +134,7 @@ export function renderPlay(app, game) {
     </header>
     <section class="round">
       <p class="clue" id="clue">Clue: ${esc(round.entry.clue)}</p>
-      <p class="wordlen" id="wordlen">${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} vowels stolen · ${esc(round.band)}</p>
+      <p class="wordlen" id="wordlen">${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}</p>
       <div class="skeleton" id="skeleton" aria-label="The word with its vowels hidden">${skeletonHtml(round)}</div>
       <form id="guess-form" autocomplete="off">
         <label for="guess-input">Your answer</label>
@@ -128,6 +152,7 @@ export function renderPlay(app, game) {
         <button class="btn ghost" id="hint-btn" type="button" data-action="hint">Hint (−10)</button>
         <button class="btn ghost" id="skip-btn" type="button" data-action="skip">Skip</button>
         <button class="btn ghost" id="quit-btn" type="button" data-action="quit">Quit</button>
+        <button class="btn ghost" id="mute-btn" type="button" data-action="mute">${isMuted() ? 'Sound off' : 'Sound on'}</button>
         <span class="limits" id="limits">Hints left: ${round.maxHints - round.hintsUsed} · Tries left: ${round.maxWrong - round.wrongGuesses}</span>
       </div>
     </section>
@@ -148,11 +173,13 @@ export function updatePlay(app, game) {
   set('hud-streak', `Streak <strong>${game.streak}</strong>`);
   if (game.mode === 'lightning') set('hud-timer', `${game.clockSeconds ?? 60}s`);
   set('clue', `Clue: ${esc(round.entry.clue)}`);
-  set('wordlen', `${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} vowels stolen · ${esc(round.band)}`);
+  set('wordlen', `${round.word.length} letters · ${round.word.replace(/[^AEIOU]/g, '').length} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}`);
   set('skeleton', skeletonHtml(round));
   set('feedback', esc(game.feedback));
   set('history', historyHtml(round));
   set('limits', `Hints left: ${round.maxHints - round.hintsUsed} · Tries left: ${round.maxWrong - round.wrongGuesses}`);
+  const timer = app.querySelector('#hud-timer');
+  if (timer) timer.classList.toggle('urgent', game.mode === 'lightning' && (game.clockSeconds ?? 60) <= 10);
   const input = app.querySelector('#guess-input');
   if (input) input.focus();
 }
@@ -163,27 +190,38 @@ export function renderSummary(app, game) {
   const bandRows = ['easy', 'medium', 'hard'].map((band) => (
     `<li><span>${band === 'easy' ? 'Short' : band === 'medium' ? 'Medium' : 'Long'} words</span><strong>${s.solvedByBand[band]}</strong></li>`
   )).join('');
-  const share = game.mode === 'daily'
-    ? `<div class="share">
-        <label for="share-line">Share your Daily result</label>
-        <div class="share-row">
-          <input id="share-line" type="text" readonly value="${esc(game.shareLine())}">
-          <button class="btn ghost" type="button" data-action="copy">Copy</button>
-        </div>
+  const recap = s.words.length > 0
+    ? `<div class="recap">
+        <h2>The words</h2>
+        <ul class="recap-list">${s.words.map((w) => (
+          `<li class="${w.solved ? 'good' : 'bad'}">${w.solved ? '✓' : '✗'} ${esc(w.word)}</li>`
+        )).join('')}</ul>
       </div>`
     : '';
+  const streakLine = game.mode === 'daily' && game.dailyStreak > 0
+    ? `<p class="streak-line">Daily streak: <strong>${game.dailyStreak} day${game.dailyStreak === 1 ? '' : 's'}</strong></p>`
+    : '';
+  const share = `<div class="share">
+      <label for="share-line">Share your result</label>
+      <div class="share-row">
+        <input id="share-line" type="text" readonly value="${esc(game.shareLine())}">
+        <button class="btn ghost" type="button" data-action="copy">Copy</button>
+      </div>
+    </div>`;
   app.innerHTML = `
   <main class="screen summary">
     <p class="kicker">${esc(game.modeLabel)} — GAME OVER</p>
     <h1>${esc(game.summaryTitle)}</h1>
     <p class="final-score"><span>Final score</span><strong>${game.score}</strong></p>
     <p class="rank">Rank: <strong>${esc(game.rank)}</strong></p>
+    ${streakLine}
     <ul class="stats">
       <li><span>Words recovered</span><strong>${s.solved} of ${s.roundsPlayed}</strong></li>
       <li><span>Vowels recovered</span><strong>${s.vowelsRecovered}</strong></li>
       <li><span>Best streak</span><strong>${s.bestStreak}</strong></li>
       ${bandRows}
     </ul>
+    ${recap}
     ${share}
     <div class="summary-foot">
       <button class="btn" type="button" data-action="again">Play again</button>
