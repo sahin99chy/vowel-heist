@@ -2,6 +2,7 @@
 // forward from a fresh game with a fixed seed, steered by scripted guesses through the same
 // controller the player uses, so every frame is what a short game really looks like and the
 // same seed always gives the same frame.
+import { clearFx } from './fx.js';
 function wrongGuessFor(word) {
   // A plausible wrong guess: a common word of the same length that is not the answer.
   const byLength = {
@@ -25,28 +26,33 @@ export function stageShot(name, controller, seed) {
   const { game } = controller;
   const rand = controller.seededRandom(seed);
   if (name === 'play') {
-    // Fake Vowels, seed 1: round 1 solved, round 2 in progress with one wrong guess and one
-    // hint used, so the frame shows the fake vowels in red, the guesses, the feedback and a
-    // half-recovered word.
-    controller.startSwap(rand);
-    controller.submitGuess(game.round.word);
-    controller.advance();
+    // Word Chain, seed 1: three words solved in a row (the third fires the ON FIRE! slam
+    // and the chain badge reads Chain x3), round 4 in progress with one wrong guess and one
+    // hint used, so the frame shows the chain, the slam, the guesses and a half-recovered word.
+    controller.startChain(rand);
+    for (let i = 0; i < 3; i += 1) {
+      controller.submitGuess(game.round.word);
+      controller.advance();
+    }
     controller.submitGuess(wrongGuessFor(game.round.word));
     controller.hint();
     return;
   }
   if (name === 'end') {
-    // Classic, seed 1: every round solved, so the frame is the end-of-game summary.
-    controller.startClassic(rand);
+    // Word Chain, seed 1: every round solved, so the frame is the end-of-game summary with
+    // the longest chain (10) on it. The slams from the play are cleared so the summary is clean.
+    controller.startChain(rand);
     for (let i = 0; i < 10; i += 1) {
       controller.submitGuess(game.round.word);
       controller.advance();
     }
+    clearFx();
     return;
   }
   if (name === 'lightning') {
     // Lightning, seed 1, clock frozen at 41s: two words solved, a third in progress with one
-    // wrong guess, so the frame shows the timer, the score and the guesses.
+    // wrong guess, so the frame shows the timer, the score and the guesses. The solve flash
+    // from the second word is cleared so the frame is clean.
     controller.freeze();
     controller.startLightning(rand);
     controller.setClock(41);
@@ -55,6 +61,7 @@ export function stageShot(name, controller, seed) {
     controller.submitGuess(game.round.word);
     controller.advance();
     controller.submitGuess(wrongGuessFor(game.round.word));
+    clearFx();
     return;
   }
   // start: the how-to-play screen, which carries the rules, the controls and the twist.
