@@ -24,6 +24,7 @@ Pick a mode from the menu. Type your guess and press Enter, or click Submit. Cli
 - **Classic** — 10 rounds per game: 3 short words, 4 medium words, 3 long words. Three wrong guesses ends a round, two hints per round.
 - **Fake Vowels** — 10 rounds per game, same pick as Classic, but every vowel is replaced by a *wrong* vowel: COMPUTER becomes C U M P E T O R. The red letters are fakes. Spot them, trust the clue, and type the real word. A hint reveals one true vowel.
 - **Word Chain** — 10 rounds per game. Each word starts with the last letter of the word before it: solve APPLE and the next word starts with E. Every link in the chain adds +10 bonus points, and a wrong answer or a skip breaks the chain. The badge at the top shows how long your chain is, and the summary records your longest chain.
+- **Word Ladder** — 10 ladders per game. Climb from one word to another by changing exactly one letter at a time: BALL becomes COLD in three steps (BALL → BALD → BOLD → COLD). Every step must be a real English word. Par is the shortest climb, and solving a ladder in exactly par steps is a perfect climb worth a +50 bonus. Extra steps cost 10 points each. The ladder path on screen shows the rungs you have climbed, the word you are standing on in gold, and the target at the top.
 - **Lightning** — 60 seconds on the clock, words keep coming until it runs out. Two wrong guesses ends a word, one hint per word. Every correct answer earns +1 point per second left on the clock, and the streak bonus caps at +50 so the mode stays a fair race.
 - **Daily puzzle** — five words, the same for everyone on the same day (2 short, 2 medium, 1 long). A new set arrives every day, and the game shows a result line you can share: `Vowel Heist Daily 2026-12-03: 5/5 words, 600 pts`. Finish the Daily on consecutive days to build a streak, shown on the menu and in the result line.
 
@@ -34,6 +35,7 @@ Each round shows the word with its vowels blanked out (for example, `C _ M P _ T
 - `<your guess>` — try to recover the word
 - `Hint` — reveal one vowel (-10 points, max 2 per round, 1 in Lightning)
 - `Skip` — give up on the round (0 points, the answer is revealed)
+- **Word Ladder** — type the next word on the climb. A step must be 4 letters, a real word, exactly one letter different from the word you are standing on, and not already on the ladder. A bad step is rejected and costs nothing. **Give up** ends the ladder at 0 points and reveals the shortest climb.
 - `Quit` — end the game early
 
 Three wrong guesses ends the round with 0 points (two in Lightning).
@@ -44,8 +46,9 @@ Three wrong guesses ends the round with 0 points (two in Lightning).
 - -15 per wrong guess, -10 per hint used.
 - Streak bonus: +10 per consecutive correct answer before this one (capped at +50 in Lightning).
 - Chain bonus (Word Chain only): +10 per link already in the chain before this word.
+- Ladder points (Word Ladder only): 100 + 20 per par step, +50 for a perfect climb (solved in exactly par steps), -10 per step over par, never below 0.
 - Lightning speed bonus: +1 point per second left on the clock when you solve a word.
-- At the end you get a rank, from Vowel Victim up to Dictionary Legend, plus your words recovered, vowels recovered, best streak, longest chain (in Word Chain), and a breakdown by word length. The summary lists every word you played, with a tick for each one you recovered, and a result line you can copy and share (every mode has one; the Daily line also carries your streak).
+- At the end you get a rank, from Vowel Victim up to Dictionary Legend, plus your words recovered, vowels recovered, best streak, longest chain (in Word Chain), perfect climbs (in Word Ladder), and a breakdown by word length. The summary lists every word you played, with a tick for each one you recovered, and a result line you can copy and share (every mode has one; the Daily line also carries your streak).
 
 ## Sound
 
@@ -53,13 +56,13 @@ Short tones for a recovered word, a wrong guess, a hint, a streak milestone and 
 
 ## The word list
 
-300 real English words with short, accurate clues: 100 short (4-5 letters), 100 medium (6-7 letters) and 100 long (8-10 letters). No placeholders, no generated filler. A Classic or Fake Vowels game picks 3 short, 4 medium and 3 long words at random, so every game is different. Every word was checked against a dictionary word list.
+360 real English words with short, accurate clues: 120 short (4-5 letters), 120 medium (6-7 letters) and 120 long (8-10 letters). No placeholders, no generated filler. A Classic or Fake Vowels game picks 3 short, 4 medium and 3 long words at random, so every game is different. Every word was checked against a dictionary word list. Word Ladder also uses a set of all 7,186 four-letter English words (from the same dictionary) to check whether a step is a real word.
 
 ## Files
 
-- `game/index.html` — the page; `game/style.css` — the look; `game/src/` — one file per job: `words.js` (the word bank), `random.js` (seeded shuffle), `game.js` (the rules), `controller.js` (the flow), `render.js` (the screens), `input.js` (keyboard and mouse), `sound.js` (Web Audio tones), `fx.js` (streak slams and the solve flash), `shots.js` (the staged screenshot scenes), `main.js` (boot).
+- `game/index.html` — the page; `game/style.css` — the look; `game/src/` — one file per job: `words.js` (the word bank), `four-letter-words.js` (the 7,186 four-letter words, data generated from the public dictionary, used only to check Ladder steps), `random.js` (seeded shuffle), `game.js` (the rules), `ladder.js` (the Word Ladder rules), `controller.js` (the flow), `render.js` (the screens), `input.js` (keyboard and mouse), `sound.js` (Web Audio tones), `fx.js` (streak slams and the solve flash), `shots.js` (the staged screenshot scenes), `main.js` (boot).
 - `main.ts` — the hand-in: copies `game/` and `screenshots/` to `/output` and writes `/output/dossier.json` with the vendored make.fun library (`vendor/makefun-game.ts`).
-- `screenshots/` — 4 real renders of the game: a Word Chain round in progress with the ON FIRE! slam (the cover), the how-to-play screen, the end of a Chain game, and Lightning in progress. Taken with `?shot=play|start|end|lightning&seed=1` (see `shots.json`).
+- `screenshots/` — 4 real renders of the game: a Word Ladder mid-climb (the cover), the how-to-play screen, the end of a Ladder game, and Lightning in progress. Taken with `?shot=play|start|end|lightning&seed=1` (see `shots.json`).
 
 ## Requirements
 
