@@ -1,30 +1,46 @@
 // The game flow: menu, how-to-play, a game in progress, and the end of it. The rules live
 // in game.js; this file only moves the game from one screen to the next and keeps the score.
 import {
-  CLASSIC_MAX_HINTS, CLASSIC_MAX_WRONG, CLASSIC_ROUNDS, HINT_COST, LIGHTNING_MAX_HINTS,
-  LIGHTNING_MAX_WRONG, LIGHTNING_SECONDS, LIGHTNING_STREAK_CAP, createRound, guessWord,
-  pickClassicWords, pickDailyWords, pickLightningPool, rankFor, skipRound, timeOutRound,
-  todayKey, useHint,
+  CLASSIC_MAX_HINTS, CLASSIC_MAX_WRONG, CLASSIC_ROUNDS, HINT_COST,
+  LIGHTNING_MAX_HINTS, LIGHTNING_MAX_WRONG, LIGHTNING_SECONDS, LIGHTNING_STREAK_CAP,
+  chainBonus, createRound, guessWord, pickChainWords, pickClassicWords, pickDailyWords,
+  pickLightningPool, rankFor, skipRound, timeOutRound, todayKey, useHint,
 } from './game.js';
 import { createRandom } from './random.js';
 import { announce, renderHowTo, renderMenu, renderPlay, renderSummary, updatePlay } from './render.js';
 import { isMuted, playSound, setMuted } from './sound.js';
+import { milestoneLabel, slam, solveFlash } from './fx.js';
 
-const BEST_KEY = 'vowel-heist.best';
+const BESTS_KEY = 'vowel-heist.bests';
+const OLD_BEST_KEY = 'vowel-heist.best';
+const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain'];
 
-function readBest() {
+/** The best score per mode, as stored: one number per mode. */
+function readBests() {
+  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0 };
   try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
+    const raw = window.localStorage.getItem(BESTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null) {
+        for (const mode of MODES) empty[mode] = Number(parsed[mode]) || 0;
+        return empty;
+      }
+    }
+    // The old single best score was the Classic best: carry it over once.
+    const old = Number.parseInt(window.localStorage.getItem(OLD_BEST_KEY) ?? '0', 10) || 0;
+    if (old > 0) empty.classic = old;
+    return empty;
   } catch {
-    return 0;
+    return empty;
   }
 }
 
-function saveBest(value) {
+function saveBests(value) {
   try {
-    window.localStorage.setItem(BEST_KEY, String(value));
+    window.localStorage.setItem(BESTS_KEY, JSON.stringify(value));
   } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
+    // Storage can be off: the best scores then last this visit only.
   }
 }
 
@@ -68,7 +84,9 @@ export function createController(app) {
     round: null,
     score: 0,
     streak: 0,
-    best: readBest(),
+    chain: 0,
+    bestChain: 0,
+    bests: readBests(),
     dailyKey: todayKey(),
     dailyStreak: readStreak().streak,
     rand: Math.random,
@@ -95,7 +113,7 @@ export function createController(app) {
 
   function freshSummary() {
     return {
-      totalScore: 0, solved: 0, bestStreak: 0, roundsPlayed: 0,
+      totalScore: 0, solved: 0, bestStreak: 0, bestChain: 0, roundsPlayed: 0,
       quitEarly: false, timedOut: false, vowelsRecovered: 0,
       solvedByBand: { easy: 0, medium: 0, hard: 0 },
       words: [],
@@ -126,12 +144,16 @@ export function createController(app) {
     game.round = createRound(picked.entry, picked.band, maxWrong, maxHints, {
       swap: game.mode === 'swap',
       rand: game.rand,
+      chained: picked.chained === true,
+      required: picked.required ?? null,
     });
     game.feedback = game.mode === 'lightning'
       ? 'Type the full word. The clock is running.'
       : game.mode === 'swap'
         ? 'The vowels you see are fakes. Trust the clue, not the letters.'
-        : 'Type the full word, or use Hint, Skip or Quit.';
+        : game.mode === 'chain'
+          ? 'Each word starts with the last letter of the last one. Keep the chain alive.'
+          : 'Type the full word, or use Hint, Skip or Quit.';
     renderPlay(app, game);
   }
 
@@ -148,6 +170,14 @@ export function createController(app) {
     game.modeLabel = 'Fake Vowels';
     game.rand = rand;
     game.words = pickClassicWords(rand);
+    beginGame();
+  }
+
+  function startChain(rand = Math.random) {
+    game.mode = 'chain';
+    game.modeLabel = 'Chain';
+    game.rand = rand;
+    game.words = pickChainWords(rand);
     beginGame();
   }
 
@@ -178,6 +208,8 @@ export function createController(app) {
     game.roundIndex = 0;
     game.score = 0;
     game.streak = 0;
+    game.chain = 0;
+    game.bestChain = 0;
     game.summary = freshSummary();
     game.summaryTitle = '';
     startRound();
@@ -189,6 +221,7 @@ export function createController(app) {
       out.streakBonusCap = LIGHTNING_STREAK_CAP;
       out.timeBonus = Math.max(0, Math.floor((game.deadlineMs - Date.now()) / 1000));
     }
+    if (game.mode === 'chain') out.chainBonus = chainBonus(game.chain);
     return out;
   }
 
@@ -205,8 +238,13 @@ export function createController(app) {
       game.score += round.points;
       game.streak += 1;
       if (game.streak > s.bestStreak) s.bestStreak = game.streak;
+      if (game.mode === 'chain') {
+        game.chain += 1;
+        if (game.chain > game.bestChain) game.bestChain = game.chain;
+      }
     } else {
       game.streak = 0;
+      if (game.mode === 'chain') game.chain = 0;
     }
     if (game.mode === 'lightning' && Date.now() >= game.deadlineMs) {
       endGame(true);
@@ -233,8 +271,16 @@ export function createController(app) {
       updatePlay(app, game);
       return;
     }
-    if (result.outcome === 'solved') playSound('correct');
-    else if (result.outcome === 'wrong') playSound('wrong');
+    if (result.outcome === 'solved') {
+      playSound('correct');
+      solveFlash();
+      // A streak milestone gets a text slam: 3 in a row is ON FIRE!, 5 UNSTOPPABLE!, 8 LEGENDARY!
+      const label = milestoneLabel(game.streak + 1);
+      if (label) {
+        slam(label);
+        playSound('slam');
+      }
+    } else if (result.outcome === 'wrong') playSound('wrong');
     game.feedback = result.message;
     updatePlay(app, game);
     if (game.round.over) {
@@ -282,6 +328,7 @@ export function createController(app) {
     }
     // Quitting mid-round leaves the unfinished round uncounted.
     game.summary.totalScore = game.score;
+    game.summary.bestChain = game.bestChain;
     game.rank = rankFor(game.score);
     // A finished Daily game counts towards the streak: played yesterday, the streak
     // grows by one; played today already, it stands; otherwise it starts again at one.
@@ -303,13 +350,13 @@ export function createController(app) {
       : game.summary.quitEarly
         ? 'Game ended early'
         : game.summary.solved === game.summary.roundsPlayed
-          ? 'Every vowel recovered!'
+          ? game.mode === 'chain' ? 'Chain complete — every link held!' : 'Every vowel recovered!'
           : 'Game over';
     if (!game.summary.quitEarly && game.summary.solved === game.summary.roundsPlayed
       && game.summary.roundsPlayed > 0) playSound('win');
-    if (game.mode === 'classic' && game.score > game.best) {
-      game.best = game.score;
-      saveBest(game.best);
+    if (game.score > (game.bests[game.mode] ?? 0)) {
+      game.bests[game.mode] = game.score;
+      saveBests(game.bests);
     }
     game.screen = 'summary';
     renderSummary(app, game);
@@ -396,6 +443,7 @@ export function createController(app) {
   const handlers = {
     classic: () => startClassic(),
     swap: () => startSwap(),
+    chain: () => startChain(),
     lightning: () => startLightning(),
     daily: () => startDaily(),
     howto: () => showHowTo('menu'),
@@ -404,6 +452,7 @@ export function createController(app) {
     again: () => {
       if (game.mode === 'classic') startClassic();
       else if (game.mode === 'swap') startSwap();
+      else if (game.mode === 'chain') startChain();
       else if (game.mode === 'lightning') startLightning();
       else startDaily(game.dailyKey);
     },
@@ -426,6 +475,7 @@ export function createController(app) {
     showHowTo,
     startClassic,
     startSwap,
+    startChain,
     startLightning,
     startDaily,
     submitGuess,
