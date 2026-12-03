@@ -5,9 +5,10 @@
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
 // The game: someone stole all the vowels from the dictionary. Each round shows a real word
-// with its vowels hidden plus a clue; type the full word to recover it. Four ways to play:
-// Classic (10 rounds), Fake Vowels (10 rounds, every vowel replaced by a fake), Lightning
-// (60 seconds), and a Daily puzzle (5 words, the same for everyone that day). 240 real
+// with its vowels hidden plus a clue; type the full word to recover it. Five ways to play:
+// Classic (10 rounds), Fake Vowels (10 rounds, every vowel replaced by a fake), Word Chain
+// (10 rounds, each word starts with the last letter of the last one), Lightning
+// (60 seconds), and a Daily puzzle (5 words, the same for everyone that day). 300 real
 // English words with authored clues.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
