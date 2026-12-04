@@ -14,7 +14,7 @@ const bands = [['easy', EASY, 4, 5], ['medium', MEDIUM, 6, 7], ['hard', HARD, 8,
 const allWords = [];
 const allClues = [];
 for (const [name, list, min, max] of bands) {
-  check(`${name} band has 120 words`, list.length === 120, `got ${list.length}`);
+  check(`${name} band has 160 words`, list.length === 160, `got ${list.length}`);
   const words = list.map((e) => e.word);
   check(`${name} words unique`, new Set(words).size === words.length);
   check(`${name} words ${min}-${max} letters`, words.every((w) => w.length >= min && w.length <= max));
@@ -26,7 +26,7 @@ for (const [name, list, min, max] of bands) {
   allWords.push(...words);
   allClues.push(...list.map((e) => e.clue));
 }
-check('360 words total', allWords.length === 360, `got ${allWords.length}`);
+check('480 words total', allWords.length === 480, `got ${allWords.length}`);
 check('no word in two bands', new Set(allWords).size === allWords.length);
 check('clues all unique', new Set(allClues).size === allClues.length);
 check('no clue gives the word away', allWords.every((w, i) => !new RegExp(`\\b${w.toLowerCase()}\\b`).test(allClues[i].toLowerCase())));
@@ -34,4 +34,4 @@ if (failures.length > 0) {
   console.log(`\n${failures.length} FAILURES: ${failures.join(', ')}`);
   process.exit(1);
 }
-console.log('\nWORD BANK VERIFIED: 360 words (120/120/120)');
+console.log('\nWORD BANK VERIFIED: 480 words (160/160/160)');
