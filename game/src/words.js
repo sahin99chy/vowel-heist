@@ -1,4 +1,4 @@
-// EASY: 140 words, every word a real English word, every clue a short accurate definition.
+// EASY: 160 words, every word a real English word, every clue a short accurate definition.
 export const EASY = [
   { word: "APPLE", clue: "A round fruit that grows on trees" },
   { word: "BREAD", clue: "Food made from baked dough" },
@@ -140,9 +140,29 @@ export const EASY = [
   { word: "FLUTE", clue: "A musical instrument you blow into" },
   { word: "ELBOW", clue: "The joint in the middle of your arm" },
   { word: "ANKLE", clue: "The joint between your foot and your leg" },
+  { word: "APRON", clue: "A cloth you wear to keep your clothes clean" },
+  { word: "BATH", clue: "You wash in it with water" },
+  { word: "BEAK", clue: "A bird's pointed mouth" },
+  { word: "BRICK", clue: "A block used to build walls" },
+  { word: "CAMEL", clue: "A desert animal with humps" },
+  { word: "CHALK", clue: "A white stick teachers write with" },
+  { word: "CLOAK", clue: "A loose coat without sleeves" },
+  { word: "CRANE", clue: "A tall machine that lifts heavy things" },
+  { word: "DAISY", clue: "A small white flower" },
+  { word: "FAIRY", clue: "A tiny magical creature with wings" },
+  { word: "FERRY", clue: "A boat that carries people across water" },
+  { word: "GIANT", clue: "A huge person in stories" },
+  { word: "GOOSE", clue: "A large water bird with a long neck" },
+  { word: "HAWK", clue: "A bird of prey that hunts" },
+  { word: "JEWEL", clue: "A precious stone" },
+  { word: "KAYAK", clue: "A small narrow boat you paddle" },
+  { word: "MANGO", clue: "A sweet yellow tropical fruit" },
+  { word: "ONION", clue: "A vegetable that makes your eyes water" },
+  { word: "PEARL", clue: "A shiny white gem from the sea" },
+  { word: "PLUM", clue: "A small round purple fruit" },
 ];
 
-// MEDIUM: 140 words, every word a real English word, every clue a short accurate definition.
+// MEDIUM: 160 words, every word a real English word, every clue a short accurate definition.
 export const MEDIUM = [
   { word: "BANANA", clue: "A long yellow fruit" },
   { word: "BRIDGE", clue: "A structure that carries a road over water" },
@@ -284,9 +304,29 @@ export const MEDIUM = [
   { word: "PRAIRIE", clue: "A wide grassy plain" },
   { word: "GLACIER", clue: "A slow river of ice" },
   { word: "LAGOON", clue: "A shallow pool of sea water" },
+  { word: "BANNER", clue: "A long flag with a message on it" },
+  { word: "BARREL", clue: "A round wooden container" },
+  { word: "BEETLE", clue: "An insect with a hard shell" },
+  { word: "BLANKET", clue: "A thick cover you sleep under" },
+  { word: "BONFIRE", clue: "A large outdoor fire" },
+  { word: "BUBBLE", clue: "A ball of air in a liquid" },
+  { word: "BUCKET", clue: "A container for carrying water" },
+  { word: "BUTTON", clue: "A small disc that fastens clothes" },
+  { word: "CARPET", clue: "A thick covering for the floor" },
+  { word: "CATTLE", clue: "Cows kept on a farm" },
+  { word: "CAVERN", clue: "A large cave" },
+  { word: "CEMENT", clue: "A grey powder that sets hard" },
+  { word: "CHAPEL", clue: "A small place for prayer" },
+  { word: "CHICKEN", clue: "A farm bird kept for eggs and meat" },
+  { word: "CHIMNEY", clue: "A tall pipe that lets smoke out" },
+  { word: "CINEMA", clue: "A place where you watch films" },
+  { word: "CIRCUS", clue: "A show with clowns and acrobats" },
+  { word: "CITIZEN", clue: "A person who belongs to a country" },
+  { word: "CLIMATE", clue: "The usual weather of a place" },
+  { word: "CLOSET", clue: "A small room for storing clothes" },
 ];
 
-// HARD: 140 words, every word a real English word, every clue a short accurate definition.
+// HARD: 160 words, every word a real English word, every clue a short accurate definition.
 export const HARD = [
   { word: "ADVENTURE", clue: "An exciting and risky journey" },
   { word: "BUTTERFLY", clue: "An insect with large colourful wings" },
@@ -428,4 +468,24 @@ export const HARD = [
   { word: "RAINSTORM", clue: "A storm with heavy rain" },
   { word: "BLIZZARD", clue: "A fierce snowstorm with strong wind" },
   { word: "AVALANCHE", clue: "A mass of snow sliding down a mountain" },
+  { word: "BACKSTAGE", clue: "The area behind a theatre stage" },
+  { word: "BALLROOM", clue: "A large room for dancing" },
+  { word: "BIRTHPLACE", clue: "The place where someone was born" },
+  { word: "BIRDBATH", clue: "A shallow dish of water for birds" },
+  { word: "BUTTERCUP", clue: "A small yellow flower" },
+  { word: "CAROUSEL", clue: "A round ride with wooden horses" },
+  { word: "CHALKBOARD", clue: "A board you write on with chalk" },
+  { word: "CHEESECAKE", clue: "A sweet cake made with cheese" },
+  { word: "CLOTHESPIN", clue: "A clip that holds washing on a line" },
+  { word: "COMPANION", clue: "A friend who goes with you" },
+  { word: "CUCUMBER", clue: "A long green vegetable" },
+  { word: "DAYDREAM", clue: "A pleasant dream while you are awake" },
+  { word: "DOWNPOUR", clue: "A heavy fall of rain" },
+  { word: "DREAMLAND", clue: "An imaginary happy place" },
+  { word: "EGGPLANT", clue: "A purple vegetable" },
+  { word: "EIGHTEEN", clue: "The number after seventeen" },
+  { word: "EVERGREEN", clue: "A tree that stays green all year" },
+  { word: "EYEBROWS", clue: "The hair above your eyes" },
+  { word: "FAIRGROUND", clue: "A place with rides and games" },
+  { word: "FINGERTIP", clue: "The end of a finger" },
 ];
