@@ -1,4 +1,7 @@
-/* VOWEL HEIST — warm amber on dark brown, no background images, no web fonts, no network. */
+/* VOWEL HEIST — Warm Amber palette (UI UX Pro Max: warm, playful, bookish; amber
+ * #f2c94c on dark brown #171208, high contrast, no navy, no background images, no
+ * web fonts, no network). Font pairing: Georgia serif for the display type (title,
+ * letter tiles, ladder rungs) + system-ui sans for the UI text. */
 :root {
   --bg: #171208;
   --panel: #241b0e;
@@ -38,6 +41,7 @@ body { padding: 24px 16px 48px; }
 
 h1 {
   margin: 0 0 8px;
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: 56px;
   line-height: 1.05;
   letter-spacing: 0.04em;
@@ -122,24 +126,24 @@ p { line-height: 1.5; }
 .btn.ghost:hover, .btn.ghost:focus-visible { border-color: var(--amber); background: transparent; }
 
 /* --- How to play --- */
-.howto h1 { font-size: 40px; }
-.howto-lede { font-size: 20px; margin: 0 0 14px; }
+.howto h1 { font-size: 30px; margin: 0 0 6px; }
+.howto-lede { font-size: 19px; margin: 0 0 10px; }
 
 .howto-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .howto-grid section {
-  padding: 10px 14px;
+  padding: 8px 12px;
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 12px;
 }
 
-.howto-grid p { margin: 0; font-size: 15px; }
+.howto-grid p { margin: 0; font-size: 14px; }
 .howto-grid strong { color: var(--amber); }
 
 /* --- Play --- */
@@ -200,6 +204,7 @@ p { line-height: 1.5; }
   background: var(--panel-2);
   border: 2px solid var(--gold);
   border-radius: 8px;
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: 34px;
   font-weight: 800;
   color: var(--ink);
@@ -209,6 +214,30 @@ p { line-height: 1.5; }
 
 /* Fake Vowels mode: the shown vowel is a fake, in red, until it is revealed. */
 .tile.fake { border-color: var(--red); border-style: dashed; color: var(--red); }
+
+/* Scramble mode: the jumbled letters pop in one after another (staggered by an inline
+ * animation-delay), so the jumble feels alive instead of static. The answer row under
+ * them fills in as hints reveal letters, and in full when the word is solved. */
+.tile.jumbled {
+  background: #3a2a10;
+  border-color: var(--amber);
+  animation: tileIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes tileIn {
+  from { transform: scale(0.5) rotate(-8deg); opacity: 0; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.answer-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--line);
+}
 
 .guess-row { display: flex; gap: 10px; margin-top: 8px; }
 
@@ -370,6 +399,15 @@ p { line-height: 1.5; }
 /* Word Ladder: the par badge in the HUD and the vertical ladder path. The target sits
  * at the top, the rungs climbed so far below it (most recent first), and the start word
  * at the bottom. The current word is gold; the target is dimmed until it is reached. */
+
+/* Scramble card: a slow gold glow that travels around the card (the Magic UI border-beam
+ * feel, in pure CSS so the game stays dependency-free). */
+.card.beam { border-color: var(--gold); animation: beamGlow 2.6s ease-in-out infinite; }
+
+@keyframes beamGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 201, 76, 0); }
+  50% { box-shadow: 0 0 18px 2px rgba(242, 201, 76, 0.45); }
+}
 .par-badge { border-color: var(--amber); color: var(--amber); font-weight: 800; }
 .ladder-path {
   display: flex;
@@ -389,6 +427,7 @@ p { line-height: 1.5; }
   border-radius: 8px;
 }
 .rung-word {
+  font-family: Georgia, 'Times New Roman', serif;
   font-size: 28px;
   font-weight: 900;
   letter-spacing: 0.18em;
