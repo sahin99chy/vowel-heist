@@ -18,6 +18,7 @@ export const LIGHTNING_STREAK_CAP = 50;
 export const DAILY_WORDS = 5;
 export const CHAIN_ROUNDS = 10;
 export const CHAIN_BONUS_PER_LINK = 10;
+export const SCRAMBLE_ROUNDS = 10;
 
 export function isVowel(letter) {
   return VOWELS.has(letter);
@@ -54,6 +55,31 @@ export function swapTiles(word, revealed, swapped) {
     if (revealed.has(i)) return { letter, fake: false };
     return { letter: swapped.get(i), fake: true };
   });
+}
+
+/**
+ * Scramble mode: the word's letters shuffled into a jumble. The jumble is never the word
+ * itself and never starts with the word's first letter, so the answer cannot be read off.
+ * Fisher-Yates with the game's own random source, retried until both conditions hold.
+ */
+export function scrambleLetters(word, rand) {
+  const letters = [...word];
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const shuffled = [...letters];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const jumbled = shuffled.join('');
+    if (jumbled !== word && jumbled[0] !== word[0]) return jumbled;
+  }
+  // Fallback: a rotation always differs from the word and from its first letter.
+  return word.slice(1) + word[0];
+}
+
+/** The answer row in Scramble mode: revealed letters shown, the rest blank. */
+export function answerTiles(word, revealed) {
+  return [...word].map((letter, i) => (revealed.has(i) ? letter : null));
 }
 
 /** Points for a word before penalties and bonuses: 40 + 10 per letter. */
@@ -190,6 +216,9 @@ export function createRound(entry, band, maxWrong, maxHints, opts = {}) {
     // Word Chain mode: the word was picked because it starts with `required`.
     chained: opts.chained === true,
     required: opts.required ?? null,
+    // Scramble mode: the word's letters shown jumbled; `scrambled` is the current jumble.
+    scramble: opts.scramble === true,
+    scrambled: '',
   };
   if (round.swap) {
     const rand = opts.rand ?? Math.random;
@@ -197,13 +226,35 @@ export function createRound(entry, band, maxWrong, maxHints, opts = {}) {
       round.swapped.set(pos, fakeVowel(round.word[pos], rand));
     }
   }
+  if (round.scramble) {
+    const rand = opts.rand ?? Math.random;
+    round.scrambled = scrambleLetters(round.word, rand);
+  }
   return round;
 }
 
-/** Reveal the next stolen vowel. Costs 10 points, and a round allows only so many. */
+/** Re-jumble the letters of a Scramble round: a new shuffle, still never the word itself. */
+export function reshuffleRound(round, rand) {
+  if (!round.scramble) return;
+  round.scrambled = scrambleLetters(round.word, rand ?? Math.random);
+}
+
+/** Reveal the next stolen vowel. Costs 10 points, and a round allows only so many.
+ * In Scramble mode there are no hidden vowels: a hint reveals the next letter of the
+ * answer instead, shown in the answer row under the jumble. */
 export function useHint(round) {
   if (round.over) return { ok: false, message: 'This round is over.' };
   if (round.hintsUsed >= round.maxHints) return { ok: false, message: 'No hints left for this round.' };
+  if (round.scramble) {
+    const next = [...round.word].findIndex((_, pos) => !round.revealed.has(pos));
+    if (next === -1) return { ok: false, message: 'Every letter is already revealed.' };
+    round.revealed.add(next);
+    round.hintsUsed += 1;
+    return {
+      ok: true,
+      message: `A letter is revealed: the letter at position ${next + 1} is "${round.word[next]}". (-10 points)`,
+    };
+  }
   const next = vowelPositions(round.word).find((pos) => !round.revealed.has(pos));
   if (next === undefined) return { ok: false, message: 'Every vowel is already revealed.' };
   round.revealed.add(next);
@@ -237,8 +288,13 @@ export function guessWord(round, raw, scoring) {
     round.points = points;
     round.guesses.push({ text: raw.trim(), correct: true });
     // The word is recovered: every vowel shows, so the player sees the whole word
-    // during the pause before the next round.
-    for (const pos of vowelPositions(round.word)) round.revealed.add(pos);
+    // during the pause before the next round. In Scramble mode the whole answer row
+    // fills in instead, since no letters were hidden.
+    if (round.scramble) {
+      for (let i = 0; i < round.word.length; i += 1) round.revealed.add(i);
+    } else {
+      for (const pos of vowelPositions(round.word)) round.revealed.add(pos);
+    }
     const parts = [`Recovered! ${round.word} — ${round.entry.clue}.`, `+${points} points (base ${basePoints(round.word)}`];
     if (bonus > 0) parts[1] += ` + streak bonus ${bonus}`;
     if (timeBonus > 0) parts[1] += ` + speed bonus ${timeBonus}`;
