@@ -1,4 +1,4 @@
-// EASY: 120 words, every word a real English word, every clue a short accurate definition.
+// EASY: 140 words, every word a real English word, every clue a short accurate definition.
 export const EASY = [
   { word: "APPLE", clue: "A round fruit that grows on trees" },
   { word: "BREAD", clue: "Food made from baked dough" },
@@ -120,9 +120,29 @@ export const EASY = [
   { word: "PILOT", clue: "The person who flies a plane" },
   { word: "NURSE", clue: "A person who cares for the sick" },
   { word: "TEACH", clue: "To help someone learn" },
+  { word: "KOALA", clue: "A sleepy Australian animal that lives in trees" },
+  { word: "SHARK", clue: "A large sea fish with sharp teeth" },
+  { word: "WHALE", clue: "The largest animal in the sea" },
+  { word: "ROBIN", clue: "A small bird with a red breast" },
+  { word: "GOAT", clue: "A farm animal with horns and a beard" },
+  { word: "DEER", clue: "A graceful animal with antlers" },
+  { word: "CRAB", clue: "A sea creature with claws that walks sideways" },
+  { word: "PLATE", clue: "A flat dish for serving food" },
+  { word: "PLANE", clue: "A machine with wings that flies" },
+  { word: "TRUCK", clue: "A large vehicle for carrying goods" },
+  { word: "ZEBRA", clue: "A striped African animal that looks like a horse" },
+  { word: "PANDA", clue: "A black-and-white bear from China that eats bamboo" },
+  { word: "OTTER", clue: "A playful animal that swims in rivers" },
+  { word: "PEACH", clue: "A soft fruit with a stone in the middle" },
+  { word: "MELON", clue: "A large round fruit with juicy flesh" },
+  { word: "WHEAT", clue: "A golden grain used to make flour" },
+  { word: "SUGAR", clue: "A sweet white substance used in baking" },
+  { word: "FLUTE", clue: "A musical instrument you blow into" },
+  { word: "ELBOW", clue: "The joint in the middle of your arm" },
+  { word: "ANKLE", clue: "The joint between your foot and your leg" },
 ];
 
-// MEDIUM: 120 words, every word a real English word, every clue a short accurate definition.
+// MEDIUM: 140 words, every word a real English word, every clue a short accurate definition.
 export const MEDIUM = [
   { word: "BANANA", clue: "A long yellow fruit" },
   { word: "BRIDGE", clue: "A structure that carries a road over water" },
@@ -244,9 +264,29 @@ export const MEDIUM = [
   { word: "DESKTOP", clue: "The top of a desk, or a computer's main screen" },
   { word: "COMPASS", clue: "A tool whose needle points north" },
   { word: "HORIZON", clue: "The line where the sky meets the land" },
+  { word: "PYRAMID", clue: "A huge stone tomb with a pointed top" },
+  { word: "BEAVER", clue: "A river animal that builds dams from sticks" },
+  { word: "COUGAR", clue: "A large wild cat also called a puma" },
+  { word: "FALCON", clue: "A fast bird of prey" },
+  { word: "BADGER", clue: "A shy animal with a striped face" },
+  { word: "RAISIN", clue: "A dried grape" },
+  { word: "WALNUT", clue: "A hard nut with a wrinkled shell" },
+  { word: "ALMOND", clue: "A nut that grows on trees" },
+  { word: "CASHEW", clue: "A curved nut" },
+  { word: "MUFFIN", clue: "A small round cake" },
+  { word: "PRETZEL", clue: "A salty twisted snack" },
+  { word: "CUPCAKE", clue: "A tiny cake with frosting" },
+  { word: "BROWNIE", clue: "A rich chocolate square" },
+  { word: "CARTOON", clue: "A funny drawing that moves on screen" },
+  { word: "BALLET", clue: "A graceful dance performed on tiptoe" },
+  { word: "TRUMPET", clue: "A brass instrument you blow" },
+  { word: "HARBOR", clue: "A safe place where ships dock" },
+  { word: "PRAIRIE", clue: "A wide grassy plain" },
+  { word: "GLACIER", clue: "A slow river of ice" },
+  { word: "LAGOON", clue: "A shallow pool of sea water" },
 ];
 
-// HARD: 120 words, every word a real English word, every clue a short accurate definition.
+// HARD: 140 words, every word a real English word, every clue a short accurate definition.
 export const HARD = [
   { word: "ADVENTURE", clue: "An exciting and risky journey" },
   { word: "BUTTERFLY", clue: "An insect with large colourful wings" },
@@ -368,4 +408,24 @@ export const HARD = [
   { word: "SKATEBOARD", clue: "A board on wheels that you stand on and ride" },
   { word: "BASKETBALL", clue: "A game played by throwing a ball through a hoop" },
   { word: "VOLLEYBALL", clue: "A game played by hitting a ball over a net" },
+  { word: "ALLIGATOR", clue: "A large reptile with a broad snout that lives in swamps" },
+  { word: "CHAMELEON", clue: "A lizard that can change its colour" },
+  { word: "SUNLIGHT", clue: "The light that comes from the sun" },
+  { word: "SEASHELL", clue: "The hard case of a sea creature" },
+  { word: "CRANBERRY", clue: "A tart red berry" },
+  { word: "MUSHROOM", clue: "A fungus with a cap that grows in damp places" },
+  { word: "WORKSHOP", clue: "A room where you build and fix things" },
+  { word: "BATHROOM", clue: "A room with a bath and a sink" },
+  { word: "MILLIPEDE", clue: "A small creature with very many legs" },
+  { word: "DOGHOUSE", clue: "A small shelter for a dog" },
+  { word: "BIRDHOUSE", clue: "A small box where birds nest" },
+  { word: "FIREHOUSE", clue: "A building where fire trucks are kept" },
+  { word: "COURTHOUSE", clue: "A building where trials are held" },
+  { word: "BOOKMARK", clue: "A strip that keeps your place in a book" },
+  { word: "TELEVISION", clue: "A box that shows moving pictures" },
+  { word: "CALCULATOR", clue: "A machine that does sums" },
+  { word: "PARACHUTE", clue: "A canopy that slows a fall from the sky" },
+  { word: "RAINSTORM", clue: "A storm with heavy rain" },
+  { word: "BLIZZARD", clue: "A fierce snowstorm with strong wind" },
+  { word: "AVALANCHE", clue: "A mass of snow sliding down a mountain" },
 ];
