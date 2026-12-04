@@ -1,7 +1,7 @@
 // Drawing only: the game's state in, DOM out. Every screen is plain HTML with big, readable
 // text, so a screenshot shrunk to a contact sheet still reads. The play screen is rendered
 // once per round and then refreshed in place (updatePlay) so the guess box never loses focus.
-import { skeletonTiles, swapTiles } from './game.js';
+import { answerTiles, skeletonTiles, swapTiles } from './game.js';
 import { isMuted } from './sound.js';
 
 /** Escape text before it goes into the page. */
@@ -14,8 +14,21 @@ export function esc(value) {
 }
 
 /** The word as letter tiles: consonants shown, stolen vowels blank. In Fake Vowels mode
- * the vowels shown are fakes, in red, until a hint or a solve reveals the true letter. */
+ * the vowels shown are fakes, in red, until a hint or a solve reveals the true letter.
+ * In Scramble mode the tiles are the word's letters jumbled, with an answer row under
+ * them that fills in as hints reveal letters — and in full when the word is solved. */
 export function skeletonHtml(round) {
+  if (round.scramble) {
+    const jumble = [...round.scrambled].map((letter, i) => (
+      `<span class="tile jumbled" style="animation-delay:${i * 45}ms" aria-hidden="true">${esc(letter)}</span>`
+    )).join('');
+    const answer = answerTiles(round.word, round.revealed)
+      .map((letter) => (letter === null
+        ? '<span class="tile blank" aria-hidden="true">_</span>'
+        : `<span class="tile">${esc(letter)}</span>`))
+      .join('');
+    return `${jumble}<div class="answer-row" aria-label="The answer so far">${answer}</div>`;
+  }
   if (round.swap) {
     return swapTiles(round.word, round.revealed, round.swapped)
       .map((tile) => (tile.fake
@@ -41,7 +54,7 @@ export function historyHtml(round) {
 function modeCard(mode, title, lines, cta, opts = {}) {
   const best = opts.best > 0 ? `<span class="card-best">Best: ${opts.best}</span>` : '';
   const tag = opts.tag ? `<span class="card-tag">${opts.tag}</span>` : '';
-  return `<button class="card${opts.wide ? ' wide' : ''}" type="button" data-action="${mode}">
+  return `<button class="card${opts.wide ? ' wide' : ''}${opts.beam ? ' beam' : ''}" type="button" data-action="${mode}">
     <span class="card-title">${title}${tag}</span>
     ${lines.map((line) => `<span class="card-line">${line}</span>`).join('')}
     ${best}
@@ -49,7 +62,7 @@ function modeCard(mode, title, lines, cta, opts = {}) {
   </button>`;
 }
 
-/** The menu: the title, the twist in one line, and the six ways to play. */
+/** The menu: the title, the twist in one line, and the seven ways to play. */
 export function renderMenu(app, state) {
   app.innerHTML = `
   <main class="screen menu">
@@ -62,7 +75,8 @@ export function renderMenu(app, state) {
       ${modeCard('chain', 'Word Chain', ['10 rounds', 'Each word starts with the last letter of the last one', 'Keep the chain alive for bonus points'], 'Play Word Chain →', { best: state.bests.chain })}
       ${modeCard('lightning', 'Lightning', ['60 seconds on the clock', 'As many words as you can', '2 wrong guesses ends a word'], 'Play Lightning →', { best: state.bests.lightning })}
       ${modeCard('daily', 'Daily Puzzle', ['5 words, new every day', 'The same set for everyone', `Today: ${esc(state.dailyKey)}`], 'Play Daily →', { best: state.bests.daily })}
-      ${modeCard('ladder', 'Word Ladder', ['10 ladders', 'Climb from one word to another, one letter at a time', 'Par is the shortest climb; a perfect climb earns a bonus'], 'Play Word Ladder →', { best: state.bests.ladder, tag: 'NEW', wide: true })}
+      ${modeCard('ladder', 'Word Ladder', ['10 ladders', 'Climb from one word to another, one letter at a time', 'Par is the shortest climb; a perfect climb earns a bonus'], 'Play Word Ladder →', { best: state.bests.ladder, wide: true })}
+      ${modeCard('scramble', 'Scramble', ['10 rounds', 'The letters are jumbled — unscramble the word', 'Shuffle re-rolls the letters for free'], 'Play Scramble →', { best: state.bests.scramble, tag: 'NEW', wide: true, beam: true })}
     </div>
     <div class="menu-foot">
       <button class="btn ghost" type="button" data-action="howto">How to play</button>
@@ -70,7 +84,7 @@ export function renderMenu(app, state) {
       ${state.dailyStreak > 0 ? `<p class="streak">Daily streak: <strong>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</strong></p>` : '<p class="best">No games played yet. The vowels are waiting.</p>'}
     </div>
   </main>`;
-  announce(app, 'Vowel Heist. Pick Classic, Fake Vowels, Word Chain, Lightning, Daily or Word Ladder, or read how to play.');
+  announce(app, 'Vowel Heist. Pick Classic, Fake Vowels, Word Chain, Lightning, Daily, Word Ladder or Scramble, or read how to play.');
 }
 
 /** The how-to-play screen: the twist, the rules, the controls and the scoring, all on screen. */
@@ -104,11 +118,11 @@ export function renderHowTo(app, from) {
         <p><strong>Classic</strong>: 10 rounds, 2 hints a round. <strong>Fake Vowels</strong>: 10 rounds,
         the vowels are fakes. <strong>Word Chain</strong>: 10 rounds, each word starts with the
         last letter of the last one; every link adds <strong>10 bonus points</strong>, and a wrong
-        answer or a skip breaks the chain. <strong>Word Ladder</strong>: 10 ladders, climb from one
-        word to another by changing <strong>one letter at a time</strong>; every step must be a real
-        word, <strong>par</strong> is the shortest climb, and solving in exactly par steps is a
-        <strong>perfect climb</strong> worth a bonus.
-        <strong>Lightning</strong>: 60 seconds, 1 hint a word.
+        answer or a skip breaks the chain. <strong>Word Ladder</strong>: 10 ladders, climb word to
+        word changing <strong>one letter at a time</strong>; <strong>par</strong> is the shortest
+        climb, and solving in par is a <strong>perfect climb</strong> worth a bonus.
+        <strong>Scramble</strong>: 10 rounds, the letters are jumbled; <strong>Shuffle</strong> re-rolls
+        them for free. <strong>Lightning</strong>: 60 seconds, 1 hint a word.
         <strong>Daily</strong>: 5 words, the same for everyone that day.</p>
       </section>
       <section>
@@ -120,9 +134,9 @@ export function renderHowTo(app, from) {
         <h2>Sound, streaks &amp; slams</h2>
         <p>The game plays a short sound for a recovered word, a wrong guess and a hint — turn it
         off with <strong>Sound off</strong> on the menu. Finish the Daily puzzle on consecutive
-        days to build a <strong>streak</strong>, shown on the menu. Solve 3 in a row and the game
-        shouts <strong>ON FIRE!</strong>, 5 is <strong>UNSTOPPABLE!</strong>, 8 is
-        <strong>LEGENDARY!</strong>. Your best score in each mode is kept on its menu card.</p>
+        days to build a <strong>streak</strong>. Solve 3 in a row and the game shouts
+        <strong>ON FIRE!</strong>, 5 is <strong>UNSTOPPABLE!</strong>, 8 is
+        <strong>LEGENDARY!</strong>.</p>
       </section>
     </div>
     <div class="howto-foot">
@@ -135,7 +149,9 @@ export function renderHowTo(app, from) {
 /** The line under the clue: length, vowels, band, and in Word Chain the letter it starts with. */
 function wordlenText(round) {
   const vowels = round.word.replace(/[^AEIOU]/g, '').length;
-  const base = `${round.word.length} letters · ${vowels} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}`;
+  const base = round.scramble
+    ? `${round.word.length} letters · letters jumbled · ${esc(round.band)}`
+    : `${round.word.length} letters · ${vowels} ${round.swap ? 'vowels swapped' : 'vowels stolen'} · ${esc(round.band)}`;
   return round.chained && round.required ? `${base} · starts with ${esc(round.required)}` : base;
 }
 
@@ -170,6 +186,7 @@ export function renderPlay(app, game) {
       </div>
       <div class="actions">
         <button class="btn ghost" id="hint-btn" type="button" data-action="hint">Hint (−10)</button>
+        ${game.mode === 'scramble' ? '<button class="btn ghost" id="shuffle-btn" type="button" data-action="shuffle">Shuffle ↻</button>' : ''}
         <button class="btn ghost" id="skip-btn" type="button" data-action="skip">Skip</button>
         <button class="btn ghost" id="quit-btn" type="button" data-action="quit">Quit</button>
         <button class="btn ghost" id="mute-btn" type="button" data-action="mute">${isMuted() ? 'Sound off' : 'Sound on'}</button>
