@@ -8,17 +8,21 @@ import {
 } from './game.js';
 import { createRandom } from './random.js';
 import { createLadder, currentWord, giveUpLadder, LADDER_ROUNDS, pickLadders, stepLadder } from './ladder.js';
-import { announce, renderHowTo, renderLadderPlay, renderMenu, renderPlay, renderSummary, updateLadderPlay, updatePlay } from './render.js';
+import {
+  SEARCH_HINT_COST, SEARCH_MAX_HINTS, SEARCH_WRONG_COST,
+  createSearch, findWord, lineCells, searchHintCell, wordOnCells,
+} from './search.js';
+import { announce, renderHowTo, renderLadderPlay, renderMenu, renderPlay, renderSearchPlay, renderSummary, updateLadderPlay, updatePlay, updateSearchPlay } from './render.js';
 import { isMuted, playSound, setMuted } from './sound.js';
 import { milestoneLabel, slam, solveFlash } from './fx.js';
 
 const BESTS_KEY = 'vowel-heist.bests';
 const OLD_BEST_KEY = 'vowel-heist.best';
-const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain', 'ladder', 'scramble'];
+const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain', 'ladder', 'scramble', 'search'];
 
 /** The best score per mode, as stored: one number per mode. */
 function readBests() {
-  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0, ladder: 0, scramble: 0 };
+  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0, ladder: 0, scramble: 0, search: 0 };
   try {
     const raw = window.localStorage.getItem(BESTS_KEY);
     if (raw) {
@@ -87,6 +91,9 @@ export function createController(app) {
     ladderIndex: 0,
     ladder: null,
     ladderDef: null,
+    search: null,
+    searchSel: null,
+    searchHinted: new Set(),
     score: 0,
     streak: 0,
     chain: 0,
@@ -198,6 +205,14 @@ export function createController(app) {
     beginGame();
   }
 
+  function startSearch(rand = Math.random) {
+    game.mode = 'search';
+    game.modeLabel = 'Word Search';
+    game.rand = rand;
+    game.words = pickClassicWords(rand);
+    beginGame();
+  }
+
   function startLadder(rand = Math.random) {
     game.mode = 'ladder';
     game.modeLabel = 'Ladder';
@@ -212,6 +227,15 @@ export function createController(app) {
     game.ladder = createLadder(game.ladderDef);
     game.feedback = `Climb from ${game.ladderDef.start} to ${game.ladderDef.target}. Change one letter at a time — every step must be a real word.`;
     renderLadderPlay(app, game);
+  }
+
+  /** Set up the Word Search grid: the ten hidden words, the first letter unpicked. */
+  function startSearchRound() {
+    game.search = createSearch(game.words, game.rand);
+    game.searchSel = null;
+    game.searchHinted = new Set();
+    game.feedback = 'Click the first letter of a word, then its last letter, to circle it.';
+    renderSearchPlay(app, game);
   }
 
   function startLightning(rand = Math.random) {
@@ -248,6 +272,7 @@ export function createController(app) {
     game.summary = freshSummary();
     game.summaryTitle = '';
     if (game.mode === 'ladder') startLadderRound();
+    else if (game.mode === 'search') startSearchRound();
     else startRound();
   }
 
@@ -265,6 +290,10 @@ export function createController(app) {
     if (game.screen !== 'play') return;
     if (game.mode === 'ladder') {
       afterLadder();
+      return;
+    }
+    if (game.mode === 'search') {
+      if (game.search && game.search.over) endSearch();
       return;
     }
     if (!game.round || !game.round.over) return;
@@ -338,6 +367,121 @@ export function createController(app) {
     updateLadderPlay(app, game);
   }
 
+  /** The search is over: record the words found and missed, then the summary. */
+  function recordSearchSummary() {
+    const s = game.summary;
+    if (s.words.length > 0 || !game.search) return;
+    for (const w of game.search.words) {
+      s.words.push({ word: w.word, solved: w.found, band: w.band });
+      if (w.found) {
+        s.solved += 1;
+        s.solvedByBand[w.band] += 1;
+        s.vowelsRecovered += w.word.replace(/[^AEIOU]/g, '').length;
+      }
+    }
+    s.roundsPlayed = game.search.words.length;
+  }
+
+  function endSearch() {
+    recordSearchSummary();
+    endGame(false);
+  }
+
+  /**
+   * Click a letter in the Word Search grid. The first click sets the start of a pick;
+   * the second click sets its end and the line between them is checked: a hidden word
+   * on that line is found, anything else is a wrong pick (-10 points). Clicking the
+   * same letter twice clears the pick. Two letters that are not in a straight line
+   * are not a pick at all and cost nothing.
+   */
+  function selectCell(r, c) {
+    if (game.screen !== 'play' || game.mode !== 'search' || !game.search || game.search.over) return;
+    const state = game.search;
+    if (game.searchSel === null) {
+      game.searchSel = [r, c];
+      game.feedback = 'Start set — now click the last letter of the word.';
+      playSound('click');
+      updateSearchPlay(app, game);
+      return;
+    }
+    const start = game.searchSel;
+    game.searchSel = null;
+    if (start[0] === r && start[1] === c) {
+      game.feedback = 'Selection cleared. Click the first letter of a word, then its last letter.';
+      updateSearchPlay(app, game);
+      return;
+    }
+    const cells = lineCells(start, [r, c]);
+    if (cells === null) {
+      game.feedback = 'Those two letters are not in a straight line. Pick two letters across, down or diagonal.';
+      updateSearchPlay(app, game);
+      return;
+    }
+    const found = wordOnCells(state, cells);
+    if (!found) {
+      state.wrongPicks += 1;
+      game.score = Math.max(0, game.score - SEARCH_WRONG_COST);
+      game.streak = 0;
+      playSound('wrong');
+      game.feedback = `No hidden word on that line. Try another line. (-${SEARCH_WRONG_COST} points)`;
+      updateSearchPlay(app, game);
+      return;
+    }
+    const points = findWord(state, found);
+    game.score += points;
+    game.streak += 1;
+    if (game.streak > game.summary.bestStreak) game.summary.bestStreak = game.streak;
+    playSound('correct');
+    solveFlash();
+    // A streak milestone gets a text slam: 3 finds in a row is ON FIRE!, 5 UNSTOPPABLE!, 8 LEGENDARY!
+    const label = milestoneLabel(game.streak);
+    if (label) {
+      slam(label);
+      playSound('slam');
+    }
+    game.feedback = `Found ${found.word} — ${found.clue}. +${points} points.`;
+    updateSearchPlay(app, game);
+    if (state.over) {
+      // Let the player read the last find before the summary appears.
+      scheduleAdvance(1400);
+    }
+  }
+
+  /** A Word Search hint: mark the first letter of a word not found yet. Costs 10 points, max 3 per game. */
+  function searchHint() {
+    if (game.screen !== 'play' || game.mode !== 'search' || !game.search || game.search.over) return;
+    const state = game.search;
+    if (state.hintsUsed >= SEARCH_MAX_HINTS) {
+      game.feedback = 'No hints left for this search.';
+      updateSearchPlay(app, game);
+      return;
+    }
+    const hint = searchHintCell(state);
+    if (!hint) {
+      game.feedback = 'Every word is already found.';
+      updateSearchPlay(app, game);
+      return;
+    }
+    state.hintsUsed += 1;
+    game.score = Math.max(0, game.score - SEARCH_HINT_COST);
+    game.searchHinted.add(`${hint.cell[0]},${hint.cell[1]}`);
+    playSound('hint');
+    game.feedback = `A word starts here: row ${hint.cell[0] + 1}, column ${hint.cell[1] + 1} is the first letter of a hidden word. (-${SEARCH_HINT_COST} points)`;
+    updateSearchPlay(app, game);
+  }
+
+  /** Give up on the Word Search: 0 more points, and every hidden word is circled in gold. */
+  function searchGiveUp() {
+    if (!game.search || game.search.over) return;
+    game.search.over = true;
+    game.search.gaveUp = true;
+    game.search.revealed = true;
+    playSound('click');
+    game.feedback = 'Gave up. The hidden words are circled in gold.';
+    updateSearchPlay(app, game);
+    scheduleAdvance(2000);
+  }
+
   function submitGuess(raw) {
     if (game.screen !== 'play') return;
     if (game.mode === 'ladder') {
@@ -402,6 +546,10 @@ export function createController(app) {
   }
 
   function hint() {
+    if (game.mode === 'search') {
+      searchHint();
+      return;
+    }
     if (game.screen !== 'play' || !game.round || game.round.over) return;
     const result = useHint(game.round);
     if (result.ok) playSound('hint');
@@ -420,6 +568,10 @@ export function createController(app) {
 
   function skip() {
     if (game.screen !== 'play') return;
+    if (game.mode === 'search') {
+      searchGiveUp();
+      return;
+    }
     if (game.mode === 'ladder') {
       giveUp();
       return;
@@ -462,7 +614,9 @@ export function createController(app) {
     } else if (timedOut) {
       game.summary.timedOut = true;
     }
-    // Quitting mid-round leaves the unfinished round uncounted.
+    // Quitting mid-round leaves the unfinished round uncounted. A Word Search game
+    // records its words here too, so a quit or a give-up still shows the recap.
+    if (game.mode === 'search') recordSearchSummary();
     game.summary.totalScore = game.score;
     game.summary.bestChain = game.bestChain;
     game.rank = rankFor(game.score);
@@ -488,7 +642,8 @@ export function createController(app) {
         : game.summary.solved === game.summary.roundsPlayed
           ? game.mode === 'chain' ? 'Chain complete — every link held!'
             : game.mode === 'ladder' ? 'Every ladder climbed!'
-              : 'Every vowel recovered!'
+              : game.mode === 'search' ? 'Every word found!'
+                : 'Every vowel recovered!'
           : 'Game over';
     if (!game.summary.quitEarly && game.summary.solved === game.summary.roundsPlayed
       && game.summary.roundsPlayed > 0) playSound('win');
@@ -540,6 +695,10 @@ export function createController(app) {
       if (game.ladder && game.ladder.over) afterRound();
       return;
     }
+    if (game.mode === 'search') {
+      if (game.search && game.search.over) afterRound();
+      return;
+    }
     if (game.round && game.round.over) afterRound();
   }
 
@@ -558,6 +717,9 @@ export function createController(app) {
     if (game.mode === 'ladder') {
       const perfect = s.perfectClimbs > 0 ? `, ${s.perfectClimbs} perfect climb${s.perfectClimbs === 1 ? '' : 's'}` : '';
       return `Vowel Heist Ladder: ${s.solved}/${s.roundsPlayed} ladders, ${game.score} pts, rank ${game.rank}${perfect}`;
+    }
+    if (game.mode === 'search') {
+      return `Vowel Heist Word Search: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}`;
     }
     return `Vowel Heist ${game.modeLabel}: ${s.solved}/${s.roundsPlayed} words, ${game.score} pts, rank ${game.rank}`;
   }
@@ -593,6 +755,7 @@ export function createController(app) {
     chain: () => startChain(),
     ladder: () => startLadder(),
     scramble: () => startScramble(),
+    search: () => startSearch(),
     lightning: () => startLightning(),
     daily: () => startDaily(),
     howto: () => showHowTo('menu'),
@@ -604,11 +767,13 @@ export function createController(app) {
       else if (game.mode === 'chain') startChain();
       else if (game.mode === 'ladder') startLadder();
       else if (game.mode === 'scramble') startScramble();
+      else if (game.mode === 'search') startSearch();
       else if (game.mode === 'lightning') startLightning();
       else startDaily(game.dailyKey);
     },
     hint: () => hint(),
     shuffle: () => reshuffle(),
+    cell: (target) => selectCell(Number(target.dataset.r), Number(target.dataset.c)),
     skip: () => skip(),
     quit: () => quit(),
     copy: () => copyShare(),
@@ -630,9 +795,11 @@ export function createController(app) {
     startChain,
     startLadder,
     startScramble,
+    startSearch,
     startLightning,
     startDaily,
     submitGuess,
+    selectCell,
     hint,
     skip,
     quit,
