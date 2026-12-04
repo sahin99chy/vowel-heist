@@ -4,7 +4,7 @@ import {
   CLASSIC_MAX_HINTS, CLASSIC_MAX_WRONG, CLASSIC_ROUNDS, HINT_COST,
   LIGHTNING_MAX_HINTS, LIGHTNING_MAX_WRONG, LIGHTNING_SECONDS, LIGHTNING_STREAK_CAP,
   chainBonus, createRound, guessWord, pickChainWords, pickClassicWords, pickDailyWords,
-  pickLightningPool, rankFor, skipRound, timeOutRound, todayKey, useHint,
+  pickLightningPool, rankFor, reshuffleRound, skipRound, timeOutRound, todayKey, useHint,
 } from './game.js';
 import { createRandom } from './random.js';
 import { createLadder, currentWord, giveUpLadder, LADDER_ROUNDS, pickLadders, stepLadder } from './ladder.js';
@@ -14,11 +14,11 @@ import { milestoneLabel, slam, solveFlash } from './fx.js';
 
 const BESTS_KEY = 'vowel-heist.bests';
 const OLD_BEST_KEY = 'vowel-heist.best';
-const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain', 'ladder'];
+const MODES = ['classic', 'swap', 'lightning', 'daily', 'chain', 'ladder', 'scramble'];
 
 /** The best score per mode, as stored: one number per mode. */
 function readBests() {
-  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0, ladder: 0 };
+  const empty = { classic: 0, swap: 0, lightning: 0, daily: 0, chain: 0, ladder: 0, scramble: 0 };
   try {
     const raw = window.localStorage.getItem(BESTS_KEY);
     if (raw) {
@@ -152,6 +152,7 @@ export function createController(app) {
       rand: game.rand,
       chained: picked.chained === true,
       required: picked.required ?? null,
+      scramble: game.mode === 'scramble',
     });
     game.feedback = game.mode === 'lightning'
       ? 'Type the full word. The clock is running.'
@@ -159,7 +160,9 @@ export function createController(app) {
         ? 'The vowels you see are fakes. Trust the clue, not the letters.'
         : game.mode === 'chain'
           ? 'Each word starts with the last letter of the last one. Keep the chain alive.'
-          : 'Type the full word, or use Hint, Skip or Quit.';
+          : game.mode === 'scramble'
+            ? 'The letters are jumbled. Unscramble the word — Shuffle re-rolls the letters for free.'
+            : 'Type the full word, or use Hint, Skip or Quit.';
     renderPlay(app, game);
   }
 
@@ -184,6 +187,14 @@ export function createController(app) {
     game.modeLabel = 'Chain';
     game.rand = rand;
     game.words = pickChainWords(rand);
+    beginGame();
+  }
+
+  function startScramble(rand = Math.random) {
+    game.mode = 'scramble';
+    game.modeLabel = 'Scramble';
+    game.rand = rand;
+    game.words = pickClassicWords(rand);
     beginGame();
   }
 
@@ -349,7 +360,12 @@ export function createController(app) {
         slam(label);
         playSound('slam');
       }
-    } else if (result.outcome === 'wrong') playSound('wrong');
+    } else if (result.outcome === 'wrong') {
+      playSound('wrong');
+      // In Scramble mode a wrong guess re-jumbles the letters, so the player cannot
+      // just stare at the same jumble: the puzzle changes under them.
+      if (game.mode === 'scramble') reshuffleRound(game.round, game.rand);
+    }
     game.feedback = result.message;
     updatePlay(app, game);
     if (game.round.over) {
@@ -390,6 +406,15 @@ export function createController(app) {
     const result = useHint(game.round);
     if (result.ok) playSound('hint');
     game.feedback = result.message;
+    updatePlay(app, game);
+  }
+
+  /** Re-jumble the letters of the current Scramble round: free, no penalty. */
+  function reshuffle() {
+    if (game.screen !== 'play' || game.mode !== 'scramble' || !game.round || game.round.over) return;
+    reshuffleRound(game.round, game.rand);
+    playSound('click');
+    game.feedback = 'Letters re-jumbled. Same word, fresh look.';
     updatePlay(app, game);
   }
 
@@ -567,6 +592,7 @@ export function createController(app) {
     swap: () => startSwap(),
     chain: () => startChain(),
     ladder: () => startLadder(),
+    scramble: () => startScramble(),
     lightning: () => startLightning(),
     daily: () => startDaily(),
     howto: () => showHowTo('menu'),
@@ -577,10 +603,12 @@ export function createController(app) {
       else if (game.mode === 'swap') startSwap();
       else if (game.mode === 'chain') startChain();
       else if (game.mode === 'ladder') startLadder();
+      else if (game.mode === 'scramble') startScramble();
       else if (game.mode === 'lightning') startLightning();
       else startDaily(game.dailyKey);
     },
     hint: () => hint(),
+    shuffle: () => reshuffle(),
     skip: () => skip(),
     quit: () => quit(),
     copy: () => copyShare(),
@@ -601,6 +629,7 @@ export function createController(app) {
     startSwap,
     startChain,
     startLadder,
+    startScramble,
     startLightning,
     startDaily,
     submitGuess,
