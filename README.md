@@ -25,6 +25,7 @@ Pick a mode from the menu. Type your guess and press Enter, or click Submit. Cli
 - **Fake Vowels** — 10 rounds per game, same pick as Classic, but every vowel is replaced by a *wrong* vowel: COMPUTER becomes C U M P E T O R. The red letters are fakes. Spot them, trust the clue, and type the real word. A hint reveals one true vowel.
 - **Word Chain** — 10 rounds per game. Each word starts with the last letter of the word before it: solve APPLE and the next word starts with E. Every link in the chain adds +10 bonus points, and a wrong answer or a skip breaks the chain. The badge at the top shows how long your chain is, and the summary records your longest chain.
 - **Word Ladder** — 10 ladders per game. Climb from one word to another by changing exactly one letter at a time: BALL becomes COLD in three steps (BALL → BALD → BOLD → COLD). Every step must be a real English word. Par is the shortest climb, and solving a ladder in exactly par steps is a perfect climb worth a +50 bonus. Extra steps cost 10 points each. The ladder path on screen shows the rungs you have climbed, the word you are standing on in gold, and the target at the top.
+- **Scramble** — 10 rounds per game, same pick as Classic, but the word's letters are jumbled: COMPUTER becomes R E T U P M O C, never the word itself and never starting with its first letter. Unscramble it and type the full word. A free **Shuffle** button re-rolls the letters, and a wrong guess re-jumbles them too. A hint reveals one letter in the answer row underneath. When you solve a word, the whole answer row fills in. The menu card for Scramble has a gold glow.
 - **Lightning** — 60 seconds on the clock, words keep coming until it runs out. Two wrong guesses ends a word, one hint per word. Every correct answer earns +1 point per second left on the clock, and the streak bonus caps at +50 so the mode stays a fair race.
 - **Daily puzzle** — five words, the same for everyone on the same day (2 short, 2 medium, 1 long). A new set arrives every day, and the game shows a result line you can share: `Vowel Heist Daily 2026-12-03: 5/5 words, 600 pts`. Finish the Daily on consecutive days to build a streak, shown on the menu and in the result line.
 
@@ -36,6 +37,7 @@ Each round shows the word with its vowels blanked out (for example, `C _ M P _ T
 - `Hint` — reveal one vowel (-10 points, max 2 per round, 1 in Lightning)
 - `Skip` — give up on the round (0 points, the answer is revealed)
 - **Word Ladder** — type the next word on the climb. A step must be 4 letters, a real word, exactly one letter different from the word you are standing on, and not already on the ladder. A bad step is rejected and costs nothing. **Give up** ends the ladder at 0 points and reveals the shortest climb.
+- **Scramble** — type the full word. **Shuffle** re-rolls the jumbled letters for free; a wrong guess re-jumbles them too. A hint reveals one letter in the answer row (-10 points, max 2 per round).
 - `Quit` — end the game early
 
 Three wrong guesses ends the round with 0 points (two in Lightning).
@@ -56,7 +58,7 @@ Short tones for a recovered word, a wrong guess, a hint, a streak milestone and 
 
 ## The word list
 
-360 real English words with short, accurate clues: 120 short (4-5 letters), 120 medium (6-7 letters) and 120 long (8-10 letters). No placeholders, no generated filler. A Classic or Fake Vowels game picks 3 short, 4 medium and 3 long words at random, so every game is different. Every word was checked against a dictionary word list. Word Ladder also uses a set of all 7,186 four-letter English words (from the same dictionary) to check whether a step is a real word.
+420 real English words with short, accurate clues: 140 short (4-5 letters), 140 medium (6-7 letters) and 140 long (8-10 letters). No placeholders, no generated filler. A Classic, Fake Vowels or Scramble game picks 3 short, 4 medium and 3 long words at random, so every game is different. Every word was checked against a dictionary word list. Word Ladder also uses a set of all 7,186 four-letter English words (from the same dictionary) to check whether a step is a real word.
 
 ## Files
 
