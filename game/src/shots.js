@@ -26,25 +26,30 @@ export function stageShot(name, controller, seed) {
   const { game } = controller;
   const rand = controller.seededRandom(seed);
   if (name === 'play') {
-    // Scramble, seed 1: the first word solved, the second in progress with one wrong
-    // guess (which re-jumbles the letters) and one hint, so the frame shows the jumbled
-    // tiles, a revealed letter in the answer row, and the wrong guess in the history.
-    controller.startScramble(rand);
-    controller.submitGuess(game.round.word);
-    controller.advance();
-    controller.submitGuess(wrongGuessFor(game.round.word));
-    controller.hint();
+    // Word Search, seed 1: three words found (their cells turn green), and the first
+    // letter of a fourth word selected, so the frame shows the grid, the found words,
+    // the word list with three struck through, and the amber selection.
+    controller.startSearch(rand);
+    const state = game.search;
+    for (const word of state.words.slice(0, 3)) {
+      controller.selectCell(word.cells[0][0], word.cells[0][1]);
+      controller.selectCell(word.cells[word.cells.length - 1][0], word.cells[word.cells.length - 1][1]);
+    }
+    const fourth = state.words[3];
+    controller.selectCell(fourth.cells[0][0], fourth.cells[0][1]);
     clearFx();
     return;
   }
   if (name === 'end') {
-    // Scramble, seed 1: every round solved, so the frame is the end-of-game summary.
+    // Word Search, seed 1: every word found, so the frame is the end-of-game summary.
     // The slams from the play are cleared so the summary is clean.
-    controller.startScramble(rand);
-    for (let i = 0; i < 10; i += 1) {
-      controller.submitGuess(game.round.word);
-      controller.advance();
+    controller.startSearch(rand);
+    const state = game.search;
+    for (const word of state.words) {
+      controller.selectCell(word.cells[0][0], word.cells[0][1]);
+      controller.selectCell(word.cells[word.cells.length - 1][0], word.cells[word.cells.length - 1][1]);
     }
+    controller.advance();
     clearFx();
     return;
   }
