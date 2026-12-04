@@ -62,7 +62,7 @@ function modeCard(mode, title, lines, cta, opts = {}) {
   </button>`;
 }
 
-/** The menu: the title, the twist in one line, and the seven ways to play. */
+/** The menu: the title, the twist in one line, and the eight ways to play. */
 export function renderMenu(app, state) {
   app.innerHTML = `
   <main class="screen menu">
@@ -75,8 +75,9 @@ export function renderMenu(app, state) {
       ${modeCard('chain', 'Word Chain', ['10 rounds', 'Each word starts with the last letter of the last one', 'Keep the chain alive for bonus points'], 'Play Word Chain →', { best: state.bests.chain })}
       ${modeCard('lightning', 'Lightning', ['60 seconds on the clock', 'As many words as you can', '2 wrong guesses ends a word'], 'Play Lightning →', { best: state.bests.lightning })}
       ${modeCard('daily', 'Daily Puzzle', ['5 words, new every day', 'The same set for everyone', `Today: ${esc(state.dailyKey)}`], 'Play Daily →', { best: state.bests.daily })}
-      ${modeCard('ladder', 'Word Ladder', ['10 ladders', 'Climb from one word to another, one letter at a time', 'Par is the shortest climb; a perfect climb earns a bonus'], 'Play Word Ladder →', { best: state.bests.ladder, wide: true })}
-      ${modeCard('scramble', 'Scramble', ['10 rounds', 'The letters are jumbled — unscramble the word', 'Shuffle re-rolls the letters for free'], 'Play Scramble →', { best: state.bests.scramble, tag: 'NEW', wide: true, beam: true })}
+      ${modeCard('ladder', 'Word Ladder', ['10 ladders', 'Climb from one word to another, one letter at a time', 'Par is the shortest climb; a perfect climb earns a bonus'], 'Play Word Ladder →', { best: state.bests.ladder })}
+      ${modeCard('scramble', 'Scramble', ['10 rounds', 'The letters are jumbled — unscramble the word', 'Shuffle re-rolls the letters for free'], 'Play Scramble →', { best: state.bests.scramble })}
+      ${modeCard('search', 'Word Search', ['10 words hidden in a 12×12 grid', 'Click the first letter, then the last, to circle a word', 'Across, down or diagonal — forwards or backwards'], 'Play Word Search →', { best: state.bests.search, tag: 'NEW', wide: true, beam: true })}
     </div>
     <div class="menu-foot">
       <button class="btn ghost" type="button" data-action="howto">How to play</button>
@@ -84,7 +85,7 @@ export function renderMenu(app, state) {
       ${state.dailyStreak > 0 ? `<p class="streak">Daily streak: <strong>${state.dailyStreak} day${state.dailyStreak === 1 ? '' : 's'}</strong></p>` : '<p class="best">No games played yet. The vowels are waiting.</p>'}
     </div>
   </main>`;
-  announce(app, 'Vowel Heist. Pick Classic, Fake Vowels, Word Chain, Lightning, Daily, Word Ladder or Scramble, or read how to play.');
+  announce(app, 'Vowel Heist. Pick Classic, Fake Vowels, Word Chain, Lightning, Daily, Word Ladder, Scramble or Word Search, or read how to play.');
 }
 
 /** The how-to-play screen: the twist, the rules, the controls and the scoring, all on screen. */
@@ -116,24 +117,23 @@ export function renderHowTo(app, from) {
       <section>
         <h2>The modes</h2>
         <p><strong>Classic</strong>: 10 rounds, 2 hints a round. <strong>Fake Vowels</strong>: 10 rounds,
-        the vowels are fakes. <strong>Word Chain</strong>: 10 rounds, each word starts with the
-        last letter of the last one; every link adds <strong>10 bonus points</strong>, and a wrong
-        answer or a skip breaks the chain. <strong>Word Ladder</strong>: 10 ladders, climb word to
-        word changing <strong>one letter at a time</strong>; <strong>par</strong> is the shortest
-        climb, and solving in par is a <strong>perfect climb</strong> worth a bonus.
-        <strong>Scramble</strong>: 10 rounds, the letters are jumbled; <strong>Shuffle</strong> re-rolls
-        them for free. <strong>Lightning</strong>: 60 seconds, 1 hint a word.
-        <strong>Daily</strong>: 5 words, the same for everyone that day.</p>
-      </section>
-      <section>
-        <h2>Fake Vowels</h2>
-        <p>COMPUTER becomes <strong>C U M P E T O R</strong>: every vowel replaced by a wrong one.
-        The red letters are fakes. A hint reveals one true vowel; trust the clue, not the letters.</p>
+        the vowels are fakes — COMPUTER becomes <strong>C U M P E T O R</strong>, the red letters
+        are the fakes, and a hint reveals one true vowel. <strong>Word Chain</strong>: 10 rounds,
+        each word starts with the last letter of the last one; every link adds <strong>10 bonus
+        points</strong>, and a wrong answer or a skip breaks the chain. <strong>Word Ladder</strong>:
+        10 ladders, climb word to word changing <strong>one letter at a time</strong>;
+        <strong>par</strong> is the shortest climb, and solving in par is a <strong>perfect
+        climb</strong> worth a bonus. <strong>Scramble</strong>: 10 rounds, the letters are jumbled;
+        <strong>Shuffle</strong> re-rolls them for free. <strong>Word Search</strong>: 10 words hidden
+        in a 12×12 grid — click the first letter of a word, then its last, to circle it; a hint
+        marks a word's first letter, and a wrong pick costs <strong>10 points</strong>.
+        <strong>Lightning</strong>: 60 seconds, 1 hint a word. <strong>Daily</strong>: 5 words, the
+        same for everyone that day.</p>
       </section>
       <section>
         <h2>Sound, streaks &amp; slams</h2>
-        <p>The game plays a short sound for a recovered word, a wrong guess and a hint — turn it
-        off with <strong>Sound off</strong> on the menu. Finish the Daily puzzle on consecutive
+        <p>Short sounds play for a recovered word, a wrong guess and a hint — turn them off with
+        <strong>Sound off</strong> on the menu. Finish the Daily puzzle on consecutive
         days to build a <strong>streak</strong>. Solve 3 in a row and the game shouts
         <strong>ON FIRE!</strong>, 5 is <strong>UNSTOPPABLE!</strong>, 8 is
         <strong>LEGENDARY!</strong>.</p>
@@ -301,6 +301,67 @@ export function updateLadderPlay(app, game) {
   if (input) input.focus();
 }
 
+/** The Word Search play screen: the grid on the left, the words to find on the right. */
+export function renderSearchPlay(app, game) {
+  const state = game.search;
+  // The state of each cell, worked out once per render: found (green), revealed by a
+  // give-up (dashed gold), the start of the current pick (amber), or hinted (gold ring).
+  const cellClass = (r, c) => {
+    const key = `${r},${c}`;
+    let found = false;
+    let revealed = false;
+    for (const word of state.words) {
+      const onWord = word.cells.some(([wr, wc]) => wr === r && wc === c);
+      if (onWord && word.found) found = true;
+      if (onWord && state.revealed && !word.found) revealed = true;
+    }
+    const selected = game.searchSel !== null && game.searchSel[0] === r && game.searchSel[1] === c;
+    const hinted = game.searchHinted.has(key);
+    return `cell${found ? ' found' : ''}${revealed ? ' revealed' : ''}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}`;
+  };
+  const cells = [];
+  for (let r = 0; r < state.size; r += 1) {
+    for (let c = 0; c < state.size; c += 1) {
+      cells.push(`<button type="button" class="${cellClass(r, c)}" data-action="cell" data-r="${r}" data-c="${c}" aria-label="Row ${r + 1}, column ${c + 1}, letter ${esc(state.grid[r][c])}">${esc(state.grid[r][c])}</button>`);
+    }
+  }
+  const words = state.words.map((word) => (
+    `<li class="${word.found ? 'found' : ''}"><strong>${esc(word.word)}</strong><span>${esc(word.clue)}</span></li>`
+  )).join('');
+  app.innerHTML = `
+  <main class="screen play search-screen">
+    <header class="hud">
+      <span class="hud-item" id="hud-mode">${esc(game.modeLabel)}</span>
+      <span class="hud-item" id="hud-round">Words found ${state.foundCount} of ${state.words.length}</span>
+      <span class="hud-item" id="hud-score">Score <strong>${game.score}</strong></span>
+      <span class="hud-item" id="hud-streak">Streak <strong>${game.streak}</strong></span>
+    </header>
+    <section class="round search-round">
+      <div class="search-wrap">
+        <div class="search-grid" id="search-grid" aria-label="The word search grid">${cells.join('')}</div>
+        <div class="search-side">
+          <h2>Find these words</h2>
+          <ul class="search-words" id="search-words">${words}</ul>
+          <p class="feedback" id="feedback" role="status">${esc(game.feedback)}</p>
+          <div class="actions">
+            <button class="btn ghost" id="hint-btn" type="button" data-action="hint">Hint (−10)</button>
+            <button class="btn ghost" id="skip-btn" type="button" data-action="skip">Give up</button>
+            <button class="btn ghost" id="quit-btn" type="button" data-action="quit">Quit</button>
+            <button class="btn ghost" id="mute-btn" type="button" data-action="mute">${isMuted() ? 'Sound off' : 'Sound on'}</button>
+            <span class="limits" id="limits">Hints left: ${3 - state.hintsUsed} · Wrong picks: ${state.wrongPicks}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>`;
+}
+
+/** Refresh the Word Search screen in place after a pick, a hint or a give-up. The
+ * screen has no text input to keep focused, so a full re-render is safe. */
+export function updateSearchPlay(app, game) {
+  renderSearchPlay(app, game);
+}
+
 /** The end of a game: score, rank, what was recovered, and what to do next. */
 export function renderSummary(app, game) {
   const s = game.summary;
@@ -339,7 +400,7 @@ export function renderSummary(app, game) {
     <p class="rank">Rank: <strong>${esc(game.rank)}</strong></p>
     ${streakLine}
     <ul class="stats">
-      <li><span>${game.mode === 'ladder' ? 'Ladders climbed' : 'Words recovered'}</span><strong>${s.solved} of ${s.roundsPlayed}</strong></li>
+      <li><span>${game.mode === 'ladder' ? 'Ladders climbed' : game.mode === 'search' ? 'Words found' : 'Words recovered'}</span><strong>${s.solved} of ${s.roundsPlayed}</strong></li>
       <li><span>Vowels recovered</span><strong>${s.vowelsRecovered}</strong></li>
       <li><span>Best streak</span><strong>${s.bestStreak}</strong></li>
       ${chainRow}
