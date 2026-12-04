@@ -126,24 +126,25 @@ p { line-height: 1.5; }
 .btn.ghost:hover, .btn.ghost:focus-visible { border-color: var(--amber); background: transparent; }
 
 /* --- How to play --- */
-.howto h1 { font-size: 30px; margin: 0 0 6px; }
-.howto-lede { font-size: 19px; margin: 0 0 10px; }
+.howto h1 { font-size: 24px; margin: 0 0 4px; }
+.howto-lede { font-size: 17px; margin: 0 0 6px; }
 
 .howto-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .howto-grid section {
-  padding: 8px 12px;
+  padding: 5px 10px;
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 12px;
 }
 
-.howto-grid p { margin: 0; font-size: 14px; }
+.howto-grid h2 { font-size: 17px; margin: 0 0 3px; }
+.howto-grid p { margin: 0; font-size: 13px; line-height: 1.45; }
 .howto-grid strong { color: var(--amber); }
 
 /* --- Play --- */
@@ -441,6 +442,68 @@ p { line-height: 1.5; }
 .rung.goal .rung-tag { color: var(--gold); }
 .rung.start .rung-tag { color: var(--muted); }
 
+/* Word Search: the grid on the left, the words to find on the right. Found letters go
+ * green, a give-up circles the words still hidden in dashed gold, the start of the
+ * current pick is amber, and a hinted first letter carries a gold ring. */
+.search-round { padding: 16px; }
+.search-wrap { display: flex; gap: 18px; align-items: flex-start; }
+.search-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 34px);
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.cell {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cell:hover, .cell:focus-visible { border-color: var(--amber); outline: none; }
+.cell.selected { background: var(--amber); color: #241a05; border-color: var(--amber); }
+.cell.found { background: #1e3a1e; color: var(--green); border-color: var(--green); }
+.cell.revealed { border-color: var(--gold); border-style: dashed; color: var(--gold); }
+.cell.hinted { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232, 163, 61, 0.55); }
+.search-side { flex: 1; min-width: 0; }
+.search-side h2 { font-size: 16px; }
+.search-words {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.search-words li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 10px;
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  font-size: 15px;
+}
+.search-words li strong { color: var(--amber); letter-spacing: 0.08em; white-space: nowrap; }
+.search-words li span { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.search-words li.found { border-color: var(--green); }
+.search-words li.found strong { color: var(--green); text-decoration: line-through; }
+.search-words li.found span { color: var(--green); }
+.search-side .feedback { margin: 0 0 10px; font-size: 15px; min-height: 44px; }
+.search-side .actions { align-items: flex-start; gap: 6px; }
+.search-side .actions .btn { padding: 8px 12px; font-size: 15px; }
+.search-side .limits { margin-left: 0; font-size: 14px; }
+
 /* --- Narrow screens: one column of cards, smaller tiles, stacked actions. --- */
 @media (max-width: 640px) {
   body { padding: 16px 12px 32px; }
@@ -456,4 +519,8 @@ p { line-height: 1.5; }
   .final-score strong { font-size: 44px; }
   .hud-item.timer { margin-left: 0; }
   .slam { font-size: 40px; }
+  .search-wrap { flex-direction: column; }
+  .search-grid { grid-template-columns: repeat(12, 26px); gap: 3px; }
+  .cell { width: 26px; height: 26px; font-size: 14px; }
+  .search-side { width: 100%; }
 }
