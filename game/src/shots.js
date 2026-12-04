@@ -26,26 +26,23 @@ export function stageShot(name, controller, seed) {
   const { game } = controller;
   const rand = controller.seededRandom(seed);
   if (name === 'play') {
-    // Word Ladder, seed 1: climb the first ladder to one step from the target, so the
-    // frame shows the ladder path filling in, the current word gold, and the target at
-    // the top. The steps come from the ladder's own shortest path, so any seed works.
-    controller.startLadder(rand);
-    const def = game.ladderDef;
-    for (let i = 1; i < def.path.length - 1; i += 1) {
-      controller.submitGuess(def.path[i]);
-    }
+    // Scramble, seed 1: the first word solved, the second in progress with one wrong
+    // guess (which re-jumbles the letters) and one hint, so the frame shows the jumbled
+    // tiles, a revealed letter in the answer row, and the wrong guess in the history.
+    controller.startScramble(rand);
+    controller.submitGuess(game.round.word);
+    controller.advance();
+    controller.submitGuess(wrongGuessFor(game.round.word));
+    controller.hint();
+    clearFx();
     return;
   }
   if (name === 'end') {
-    // Word Ladder, seed 1: every ladder solved by its shortest path, so the frame is
-    // the end-of-game summary with the perfect climbs on it. The slams from the play
-    // are cleared so the summary is clean.
-    controller.startLadder(rand);
+    // Scramble, seed 1: every round solved, so the frame is the end-of-game summary.
+    // The slams from the play are cleared so the summary is clean.
+    controller.startScramble(rand);
     for (let i = 0; i < 10; i += 1) {
-      const def = game.ladderDef;
-      for (let j = 1; j < def.path.length; j += 1) {
-        controller.submitGuess(def.path[j]);
-      }
+      controller.submitGuess(game.round.word);
       controller.advance();
     }
     clearFx();
