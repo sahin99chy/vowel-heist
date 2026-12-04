@@ -5,13 +5,14 @@
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
 // The game: someone stole all the vowels from the dictionary. Each round shows a real word
-// with its vowels hidden plus a clue; type the full word to recover it. Seven ways to play:
+// with its vowels hidden plus a clue; type the full word to recover it. Eight ways to play:
 // Classic (10 rounds), Fake Vowels (10 rounds, every vowel replaced by a fake), Word Chain
 // (10 rounds, each word starts with the last letter of the last one), Word Ladder
 // (10 ladders, climb from one word to another changing one letter at a time), Scramble
-// (10 rounds, the word's letters are jumbled; Shuffle re-rolls them), Lightning
-// (60 seconds), and a Daily puzzle (5 words, the same for everyone that day). 420 real
-// English words with authored clues.
+// (10 rounds, the word's letters are jumbled; Shuffle re-rolls them), Word Search
+// (10 words hidden in a 12x12 grid; click the first letter, then the last, to circle a
+// word), Lightning (60 seconds), and a Daily puzzle (5 words, the same for everyone that
+// day). 480 real English words with authored clues.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
